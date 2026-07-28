@@ -1,0 +1,10 @@
+# macOS metadata
+.DS_Store
+
+# Local editor and environment files
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+

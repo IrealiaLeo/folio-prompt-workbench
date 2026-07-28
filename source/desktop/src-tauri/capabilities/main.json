@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Minimum desktop permissions for the Folio orb and Prompt composer.",
+  "windows": [
+    "orb",
+    "composer"
+  ],
+  "permissions": [
+    "core:app:default",
+    "core:event:default",
+    "core:menu:default",
+    "core:resources:default",
+    "core:window:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "clipboard-manager:allow-write-text",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "os:allow-arch",
+    "os:allow-platform",
+    "os:allow-version",
+    "sql:allow-load",
+    "sql:allow-close",
+    "sql:allow-select",
+    "sql:allow-execute"
+  ]
+}

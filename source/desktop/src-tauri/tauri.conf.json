@@ -1,0 +1,83 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Folio",
+  "version": "0.1.0-alpha.3",
+  "identifier": "app.folio.prompt",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "orb",
+        "title": "Folio",
+        "url": "index.html",
+        "width": 56,
+        "height": 56,
+        "minWidth": 56,
+        "minHeight": 56,
+        "maxWidth": 56,
+        "maxHeight": 56,
+        "resizable": false,
+        "fullscreen": false,
+        "focus": false,
+        "visible": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "shadow": false
+      },
+      {
+        "label": "composer",
+        "title": "Folio Prompt Composer",
+        "url": "index.html",
+        "width": 560,
+        "height": 720,
+        "minWidth": 420,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false,
+        "focus": true,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "shadow": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "A local-first Prompt authoring companion.",
+    "longDescription": "Folio helps AI-heavy users write, reuse, and preserve structured Prompts without leaving their current workflow.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  },
+  "plugins": {
+    "sql": {
+      "preload": [
+        "sqlite:folio.db"
+      ]
+    }
+  }
+}
