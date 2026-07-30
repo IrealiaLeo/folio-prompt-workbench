@@ -1,5 +1,7 @@
 import type {
   PromptDocument,
+  LibraryPrompt,
+  PromptFolder,
   PromptVersion,
   ReusableBlock,
   WorkspaceState,
@@ -13,8 +15,16 @@ export interface WorkspaceRepository {
   initialize(): Promise<void>;
   loadWorkspace(): Promise<WorkspaceState>;
   savePrompt(prompt: PromptDocument): Promise<void>;
+  saveLibraryPrompt(prompt: LibraryPrompt): Promise<void>;
+  deleteLibraryPrompt(id: string): Promise<void>;
+  saveFolder(folder: PromptFolder): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
+  saveTag(tag: string): Promise<void>;
+  deleteTag(tag: string): Promise<void>;
   saveReusableBlock(block: ReusableBlock): Promise<void>;
+  deleteReusableBlock(id: string): Promise<void>;
   saveVersion(version: PromptVersion): Promise<void>;
+  deleteVersion(id: string): Promise<void>;
   deleteVersionsBeyond(promptId: string, limit: number): Promise<void>;
   replaceWorkspace(workspace: WorkspaceState): Promise<void>;
 }

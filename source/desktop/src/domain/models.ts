@@ -11,11 +11,36 @@ export interface PromptDocument {
   updatedAt: string;
 }
 
+export interface PromptFolder {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LibraryPrompt {
+  id: string;
+  title: string;
+  content: string;
+  folderId: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceSettings {
+  collapseAfterCopy: boolean;
+  retainDraftOnClose: boolean;
+  defaultEntry: "draft" | "last";
+  shortcut: string;
+}
+
 export interface ReusableBlock {
   id: string;
   title: string;
   category: string;
   content: string;
+  folderId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,6 +57,10 @@ export interface PromptVersion {
 export interface WorkspaceState {
   schemaVersion: number;
   prompt: PromptDocument;
+  libraryPrompts: LibraryPrompt[];
+  folders: PromptFolder[];
+  tags: string[];
+  settings: WorkspaceSettings;
   reusableBlocks: ReusableBlock[];
   versions: PromptVersion[];
 }

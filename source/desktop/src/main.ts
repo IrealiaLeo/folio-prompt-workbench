@@ -38,7 +38,7 @@ async function bootstrap(): Promise<void> {
   try {
     await composer.mount();
     await platform.onQuitRequested(async () => {
-      const saved = await composer.flushBeforeQuit();
+      const saved = await composer.flushBeforeQuit(true);
       if (saved) {
         await platform.confirmQuit();
       }

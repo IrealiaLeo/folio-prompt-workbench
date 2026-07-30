@@ -30,10 +30,27 @@ export function parseWorkspaceExport(source: string): WorkspaceState {
   if (payload.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`不支持的数据版本：${String(payload.schemaVersion)}`);
   }
-  if (!isWorkspace(payload.workspace)) {
+  const workspace = normalizeWorkspace(payload.workspace);
+  if (!workspace || !isWorkspace(workspace)) {
     throw new Error("工作区内容不完整或格式错误。");
   }
-  return structuredClone(payload.workspace);
+  return structuredClone(workspace);
+}
+
+function normalizeWorkspace(value: unknown): unknown {
+  if (!isRecord(value)) return null;
+  return {
+    ...value,
+    libraryPrompts: Array.isArray(value.libraryPrompts) ? value.libraryPrompts : [],
+    folders: Array.isArray(value.folders) ? value.folders : [],
+    tags: Array.isArray(value.tags) ? value.tags : [],
+    settings: isRecord(value.settings) ? value.settings : {
+      collapseAfterCopy: true,
+      retainDraftOnClose: true,
+      defaultEntry: "draft",
+      shortcut: "CommandOrControl+Shift+Space",
+    },
+  };
 }
 
 function isWorkspace(value: unknown): value is WorkspaceState {
@@ -43,10 +60,36 @@ function isWorkspace(value: unknown): value is WorkspaceState {
   const prompt = value.prompt;
   return isRecord(prompt)
     && hasStrings(prompt, ["id", "title", "content", "updatedAt"])
+    && Array.isArray(value.libraryPrompts)
+    && value.libraryPrompts.every(isLibraryPrompt)
+    && Array.isArray(value.folders)
+    && value.folders.every(isFolder)
+    && Array.isArray(value.tags)
+    && value.tags.every((tag) => typeof tag === "string")
+    && isSettings(value.settings)
     && Array.isArray(value.reusableBlocks)
     && value.reusableBlocks.every(isReusableBlock)
     && Array.isArray(value.versions)
     && value.versions.every(isPromptVersion);
+}
+
+function isFolder(value: unknown): boolean {
+  return isRecord(value) && hasStrings(value, ["id", "name", "createdAt", "updatedAt"]);
+}
+
+function isLibraryPrompt(value: unknown): boolean {
+  return isRecord(value)
+    && hasStrings(value, ["id", "title", "content", "folderId", "createdAt", "updatedAt"])
+    && Array.isArray(value.tags)
+    && value.tags.every((tag) => typeof tag === "string");
+}
+
+function isSettings(value: unknown): boolean {
+  return isRecord(value)
+    && typeof value.collapseAfterCopy === "boolean"
+    && typeof value.retainDraftOnClose === "boolean"
+    && (value.defaultEntry === "draft" || value.defaultEntry === "last")
+    && typeof value.shortcut === "string";
 }
 
 function isReusableBlock(value: unknown): value is ReusableBlock {
