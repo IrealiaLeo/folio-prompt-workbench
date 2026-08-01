@@ -159,14 +159,11 @@ describe("Folio brand asset contract", () => {
     expectSafeCenteredBounds(largest);
   });
 
-  it("uses the original dark geometric SVG as the single UI master", () => {
-    const svg = readFileSync(asset("app-icon.svg"), "utf8");
-    expect(svg).toContain('viewBox="0 0 512 512"');
-    expect(svg).toContain('transform="translate(51.2 51.2) scale(.8)"');
-    expect(svg).toContain('rx="132" fill="#252724"');
-    expect(svg).toContain('x="142" y="142" width="228" height="228"');
-    expect(composerSource).toContain('app-icon.svg?url');
-    expect(orbSource).toContain('app-icon.svg?url');
+  it("uses the Folio F image as the shared composer and orb UI master", () => {
+    const logo = readFileSync(new URL("../src/assets/folio-f-logo.png", import.meta.url));
+    expect(pngMetadataFromBytes(logo)).toEqual({ width: 418, height: 400, alpha: true });
+    expect(composerSource).toContain('folio-f-logo.png?url');
+    expect(orbSource).toContain('folio-f-logo.png?url');
     expect(traySource).toContain("default_window_icon()");
     expect(traySource).not.toContain("fallback_icon");
   });

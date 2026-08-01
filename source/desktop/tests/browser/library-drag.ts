@@ -101,7 +101,7 @@ async function run(): Promise<void> {
   await view.mount();
   const composerBrand = root.querySelector<HTMLImageElement>(".brand-icon");
   assert(composerBrand, "composer brand icon missing");
-  assert(composerBrand.src.startsWith("data:image/svg+xml"), "composer brand master was not rendered as SVG");
+  assert(composerBrand.src.includes("folio-f-logo.png"), "new Folio F brand master was not rendered");
   assert(!root.querySelector(".brand-context"), "extra brand explanation remained in the titlebar");
   const settingsButton = root.querySelector<HTMLButtonElement>('[data-action="settings"]');
   assert(settingsButton, "settings button missing");

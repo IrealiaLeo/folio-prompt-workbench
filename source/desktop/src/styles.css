@@ -97,10 +97,24 @@ select:focus-visible {
   animation: nudge 320ms ease 2;
 }
 
+.orb-brand-shell {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #111;
+}
+
 .orb-brand-icon {
   display: block;
   width: 48px;
   height: 48px;
+  clip-path: circle(39% at 50% 54%);
+  object-fit: cover;
+  object-position: center 54%;
+  transform: scale(1.12);
 }
 
 .orb-pulse {
@@ -394,10 +408,24 @@ body[data-composer-mode="full"] .outline-item:is(
   gap: 10px;
 }
 
+.brand-icon-shell {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #111;
+}
+
 .brand-icon {
   display: block;
   width: 31px;
   height: 31px;
+  clip-path: circle(39% at 50% 54%);
+  object-fit: cover;
+  object-position: center 54%;
+  transform: scale(1.12);
 }
 
 .brand-name {

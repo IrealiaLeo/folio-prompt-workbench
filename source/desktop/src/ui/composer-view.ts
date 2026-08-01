@@ -26,7 +26,7 @@ import { closeLibraryOnEscape } from "./library-panel";
 import { LibraryDragCoordinator } from "./library-drag-coordinator";
 import { SerializedSaveQueue } from "./serialized-save-queue";
 import { CollapseCoordinator } from "./collapse-coordinator";
-import brandIconUrl from "../../src-tauri/icons/app-icon.svg?url";
+import brandIconUrl from "../assets/folio-f-logo.png?url";
 
 interface EditorRange {
   start: number;
@@ -162,7 +162,7 @@ export class ComposerView {
         <div class="startup-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><strong>正在打开本地工作区</strong></div>
         <header class="titlebar" data-drag-region>
           <div class="brand-lockup">
-            <img class="brand-icon" src="${brandIconUrl}" alt="" aria-hidden="true" />
+            <span class="brand-icon-shell" aria-hidden="true"><img class="brand-icon" src="${brandIconUrl}" alt="" /></span>
             <span class="brand-name">Folio</span>
           </div>
           <div class="window-actions">
