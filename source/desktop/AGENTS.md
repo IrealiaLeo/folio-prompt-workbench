@@ -4,13 +4,13 @@
 
 ## 开始工作前的阅读顺序
 
-1. 根目录 `AGENTS.md` 或用户提供的同等指令。
-2. 根目录 `_codex_work/INDEX.md`，确认是否已有可复用检查脚本和证据。
-3. 本文件。
-4. `README.md` 和 `docs/DECISIONS.md`，理解产品边界与已定决策。
-5. `docs/ARCHITECTURE.md`、`docs/DATA_MODEL.md` 和 `docs/PLATFORM_NOTES.md`。
-6. 与任务直接相关的源码及测试；不要先全面读取 `node_modules/`、`dist/`、`target/`。
-7. 修改前运行 `git-local.cmd status --short`，确认并保留其他人的改动。
+1. 仓库根目录 `CONTRIBUTING.md` 和用户提供的明确要求。
+2. 本文件。
+3. `README.md` 和 `docs/DECISIONS.md`，理解产品边界与已定决策。
+4. `docs/ARCHITECTURE.md`、`docs/DATA_MODEL.md` 和 `docs/PLATFORM_NOTES.md`。
+5. `docs/internal/KNOWN_ISSUES.md`，避免重复已暂停的失败路径。
+6. 与任务直接相关的源码及测试；不要全面读取 `node_modules/`、`dist/`、`target/`。
+7. 修改前运行 `git status --short`，确认并保留其他人的改动。
 
 ## 核心产品边界
 
@@ -46,8 +46,8 @@ Tauri adapter → Rust commands/plugins
 ## 文件管理
 
 - 最终源码和正式文档放在 `desktop/` 的既定位置。
-- 临时脚本、调试日志、截图、实验记录、构建调查和草稿统一放到根目录 `_codex_work/`。
-- 新增或修改过程文件时同步更新根目录 `_codex_work/INDEX.md`。
+- 临时脚本、调试日志、截图、实验记录、构建调查和草稿放到被忽略的根目录 `.local-work/`，不得提交。
+- 需要团队长期共享的结论整理为正式文档，放入 `docs/`。
 - 不提交 `node_modules/`、`dist/`、`src-tauri/target/`、本机数据库、签名材料或私钥。
 - 不擅自删除他人过程文件；过期材料在索引中标为“已废弃”。
 
@@ -67,8 +67,7 @@ Tauri adapter → Rust commands/plugins
    - `src-tauri/Cargo.toml`
    - `VERSION`
    - `CHANGELOG.md`
-6. 产品需求变化还要在根目录 `REQUIREMENT_ITERATIONS.md` 追加带时间戳的记录。
-7. 不修改冻结的 `demo/v0.3.4` 行为来掩盖 Desktop 缺陷。
+6. 产品需求变化还要在根目录 `product/REQUIREMENT_ITERATIONS.md` 追加带时间戳的记录。
 
 ## 数据与可靠性红线
 
@@ -95,22 +94,22 @@ Tauri adapter → Rust commands/plugins
 普通前端修改：
 
 ```powershell
-pnpm build
+pnpm run build
 ```
 
-`tests/` 已覆盖核心领域规则、内存仓库与工作区传输。修改领域或适配层后必须运行 `pnpm test:run`。
+`tests/` 已覆盖核心领域规则、内存仓库与工作区传输。修改领域或适配层后必须运行 `pnpm run test:run`。
 
 涉及 Rust/Tauri 的修改，在具备工具链的系统上还需：
 
 ```powershell
 cargo fmt --check --manifest-path src-tauri/Cargo.toml
 cargo check --manifest-path src-tauri/Cargo.toml
-pnpm desktop:build
+pnpm run desktop:build
 ```
 
 涉及窗口、快捷键、托盘、剪贴板、SQLite 或安装包时，自动化通过仍不够；必须按 `docs/TESTING.md` 做对应平台手工验收并留下证据。
 
-当前 Windows 环境没有 Rust 工具链时：
+当前开发环境没有 Rust 工具链时：
 
 - 可以完成 TypeScript 严格检查、前端构建和 JSON/TOML/SQL 静态检查；
 - 当前自动化测试只覆盖纯 TypeScript 层；SQLite、原生窗口和跨平台行为仍需桌面集成验收；
@@ -121,6 +120,5 @@ pnpm desktop:build
 
 1. 再次查看工作区状态，确认没有纳入构建产物或用户数据。
 2. 更新相关正式文档和变更日志。
-3. 将过程文件登记到 `_codex_work/INDEX.md`。
-4. 报告实际执行的验证、未执行项和原因。
-5. 使用根目录 `git-local.cmd` 建立清晰提交；不得重写既有标签或历史。
+3. 报告实际执行的验证、未执行项和原因。
+4. 建立范围清晰的 Git 提交；不得重写已经上传的标签或共享历史。

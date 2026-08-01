@@ -34,5 +34,5 @@ Tag: `v0.1.0-alpha.3-macos-v3`
 
 ## Known risk
 
-- The collapse handshake rollback edge cases documented in `PAUSED_ITEMS.md` remain paused under the two-attempt rule. This archive does not claim those cases are resolved.
+- The collapse handshake rollback edge cases documented in `KNOWN_ISSUES.md` remain paused under the two-attempt rule. This archive does not claim those cases are resolved.
 - This commit remains on the preview feature branch and is not merged into `main`.

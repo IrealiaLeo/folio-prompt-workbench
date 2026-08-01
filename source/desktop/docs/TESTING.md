@@ -49,11 +49,11 @@
 执行：
 
 ```powershell
-pnpm test:run
-pnpm build
+pnpm run test:run
+pnpm run build
 ```
 
-2026-07-26 当前基线：`pnpm test:run` 为 11/11 PASS，`pnpm build` PASS，`cargo check` PASS。
+2026-07-26 当前基线：`pnpm run test:run` 为 11/11 PASS，`pnpm run build` PASS，`cargo check` PASS。
 
 ## 3. 原生静态检查
 
@@ -62,7 +62,7 @@ pnpm build
 ```powershell
 cargo fmt --check --manifest-path src-tauri/Cargo.toml
 cargo check --manifest-path src-tauri/Cargo.toml
-pnpm desktop:build
+pnpm run desktop:build
 ```
 
 还应检查：
@@ -72,7 +72,7 @@ pnpm desktop:build
 - command 已注册且 capability 权限最小；
 - 正式构建只引用 `../dist`，不依赖 localhost。
 
-`cargo check` 已通过；`pnpm desktop:build` 与真实窗口回归仍需单独记录结果。
+`cargo check` 已通过；`pnpm run desktop:build` 与真实窗口回归仍需单独记录结果。
 
 ## 4. P0 手工旅程
 
@@ -155,7 +155,7 @@ pnpm desktop:build
 
 Alpha 内部测试至少要求：
 
-- 在进入 Internal Alpha 前补齐测试，并使 `pnpm test:run`、`pnpm build` 通过；
+- 在进入 Internal Alpha 前补齐测试，并使 `pnpm run test:run`、`pnpm run build` 通过；
 - 目标平台 `cargo check`、`desktop:build` 通过；
 - P0 手工旅程在目标平台通过；
 - 数据丢失、复制假成功、无法退出、无法再次唤起为 0 个已知阻断缺陷。

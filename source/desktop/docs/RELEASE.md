@@ -27,11 +27,11 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm test:run
-pnpm build
+pnpm run test:run
+pnpm run build
 cargo fmt --check --manifest-path src-tauri/Cargo.toml
 cargo check --manifest-path src-tauri/Cargo.toml
-pnpm desktop:build
+pnpm run desktop:build
 ```
 
 然后按 `TESTING.md` 完成目标平台手工验收。
@@ -94,4 +94,4 @@ pnpm desktop:build
 - 已知问题；
 - 发布说明。
 
-过程日志与验收证据放根目录 `_codex_work/` 并登记索引；对外安装包放正式 `release/` 目录，文件名应包含 `Folio`、平台、架构和版本。
+本机过程日志、截图和临时验收输出放根目录 `.local-work/`，不提交 Git。需要团队共享的验收结论整理为 `docs/` 下的正式文档；对外安装包放本机 `release/` 目录，文件名应包含 `Folio`、平台、架构和版本。

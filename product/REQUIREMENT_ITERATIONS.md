@@ -3,11 +3,10 @@
 本文件是项目级、按时间顺序追加的需求决策日志。它回答“为什么改、改了什么、如何验证”，不替代版本发布说明：
 
 - `REQUIREMENT_ITERATIONS.md`：记录用户反馈、产品判断、需求变化和验收结论。
-- `demo/CHANGELOG.md`：记录每个可运行版本实际发布的功能与修复。
+- `source/desktop/CHANGELOG.md`：记录每个桌面版本实际发布的功能与修复。
 - Git：保存可恢复的完整文件快照。
-- `git-local.cmd`：在当前受控环境中执行本地仓库命令，例如 `git-local.cmd status` 和 `git-local.cmd log --oneline`。
 
-> 当前运行环境禁止写入标准 `.git/` 路径，仓库元数据保存在项目内 `_git_store/`，该目录等价承担 `.git/` 的职责且不会被纳入自身提交。
+> 2026-07-26 以前的记录可能包含旧交接目录、旧 Demo 或历史辅助命令，仅用于追溯当时决策。当前开发入口以仓库根目录 `README.md` 和 `CONTRIBUTING.md` 为准。
 
 ## 记录规范
 

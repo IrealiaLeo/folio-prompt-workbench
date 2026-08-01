@@ -2,7 +2,7 @@
 
 ## 1. 当前环境事实
 
-当前 Windows 工作区具备 Node/pnpm、Rust stable 与 WebView2。`0.1.0-alpha.3` 已通过 TypeScript、11 项单元测试、Vite 生产构建、`cargo check`、Tauri release 和 NSIS 打包；Windows 完整人工矩阵与全部 macOS 真机行为仍待验收。
+Windows 与 macOS 使用同一套工程。开发者必须分别记录自己平台的工具链与真机验收结果，不能沿用旧交接包中的历史结论。当前自动化覆盖 TypeScript、浏览器交互和 Rust/SQLite，但仍不能替代窗口、DPI、多屏、焦点、签名与安装验证。
 
 ## 2. 通用依赖
 
@@ -10,8 +10,8 @@
 node --version
 corepack enable
 pnpm --version
-cd desktop
-pnpm install
+cd source/desktop
+pnpm install --frozen-lockfile
 ```
 
 最低版本以 `package.json#engines` 为准。不要手动修改 lockfile；依赖变更统一通过 pnpm。
@@ -64,19 +64,19 @@ macOS 构建必须在 Mac 上完成。Windows 上的源码检查不能替代 mac
 
 ```powershell
 # 仅前端热更新；使用 MemoryRepository
-pnpm dev
+pnpm run dev
 
 # 前端单元测试
-pnpm test:run
+pnpm run test:run
 
 # TypeScript 检查 + 生产静态资源
-pnpm build
+pnpm run build
 
 # Tauri 原生开发
-pnpm desktop:dev
+pnpm run desktop:dev
 
 # Tauri 安装包构建
-pnpm desktop:build
+pnpm run desktop:build
 ```
 
 Rust 单独检查：
@@ -90,8 +90,8 @@ cargo check --manifest-path src-tauri/Cargo.toml
 
 | 模式 | UI 来源 | 数据仓库 | 原生能力 | 用途 |
 |---|---|---|---|---|
-| `pnpm dev` | Vite HTTP | Memory | 浏览器降级 | 快速开发 UI |
-| `pnpm desktop:dev` | Vite HTTP | SQLite | Tauri | 原生联调 |
+| `pnpm run dev` | Vite HTTP | Memory | 浏览器降级 | 快速开发 UI |
+| `pnpm run desktop:dev` | Vite HTTP | SQLite | Tauri | 原生联调 |
 | 安装包/正式二进制 | 内置 `dist/` | SQLite | Tauri | 用户运行 |
 
 Vite 的 `127.0.0.1:1420` 只属于开发。生产包由 WebView 直接加载内置资源，不要求用户安装 Node/Python，也不启动 HTTP 服务。
@@ -112,7 +112,7 @@ Vite 的 `127.0.0.1:1420` 只属于开发。生产包由 WebView 直接加载内
 
 这是 MemoryRepository 的预期行为，不要为了方便改回 `localStorage`。持久化验证必须通过 Tauri + SQLite。
 
-### `pnpm desktop:dev` 无法启动
+### `pnpm run desktop:dev` 无法启动
 
 先检查：
 
@@ -128,7 +128,7 @@ pnpm tauri info
 
 检查：
 
-- `pnpm build` 是否生成 `dist/`；
+- `pnpm run build` 是否生成 `dist/`；
 - `tauri.conf.json` 的 `frontendDist` 是否指向 `../dist`；
 - 前端资源是否使用可打包路径；
 - 是否错误依赖了 `localhost` 或浏览器扩展 API。
@@ -139,4 +139,4 @@ pnpm tauri info
 
 ## 9. 临时文件与证据
 
-所有临时脚本、日志、截图、测试副本和调查笔记放在根目录 `_codex_work/`，并登记 `_codex_work/INDEX.md`。正式源码和文档才放入 `desktop/`。
+临时脚本、日志、截图、测试副本和调查笔记放在仓库根目录 `.local-work/`，该目录不会上传 GitHub。需要团队共享的验收结论应整理为正式文档放入 `docs/`，不得提交真实用户 Prompt。

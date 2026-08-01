@@ -4,7 +4,29 @@
 # Local editor and environment files
 .idea/
 .vscode/
+.local-work/
 .env
 .env.*
 !.env.example
 
+# Local databases and user content
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Build and release artifacts
+release/
+*.dmg
+*.msi
+*.exe
+*.app.zip
+*.bundle
+
+# Logs and signing material
+*.log
+*.pem
+*.key
+*.p12
+*.pfx

@@ -3,8 +3,8 @@ set -eu
 
 ROOT=${0:A:h:h}
 PORT=1439
-LOG="$ROOT/../../_codex_work/library-dom-vite.log"
-HTML="$ROOT/../../_codex_work/library-dom-result.html"
+LOG="$ROOT/../../.local-work/library-dom-vite.log"
+HTML="$ROOT/../../.local-work/library-dom-result.html"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 mkdir -p "${LOG:h}"

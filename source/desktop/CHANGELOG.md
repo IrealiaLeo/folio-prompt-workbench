@@ -1,6 +1,24 @@
 # Changelog
 
-本文件记录 `desktop/` 正式工程的实际变化。产品反馈和“为什么改”记录在根目录 `REQUIREMENT_ITERATIONS.md`。
+本文件记录 `desktop/` 正式工程的实际变化。产品反馈和“为什么改”记录在根目录 `product/REQUIREMENT_ITERATIONS.md`。
+
+## V3 — 2026-08-01
+
+### Added
+
+- 统一 Prompt 库、搜索、多标签筛选和单层文件夹管理。
+- 所有 Prompt 卡片支持拖拽修改文件夹归属并持久化。
+- 文件夹新建、重命名和安全删除；删除时 Prompt 原子迁移到“未分类”。
+- 草稿清空二次确认、一次撤销、手动历史查看/恢复/删除。
+- SQLite schema 5 迁移与 Rust 原子写入覆盖。
+- 浏览器真实交互测试及更完整的 TypeScript/Rust 回归测试。
+
+### Changed
+
+- Prompt 与旧复用内容合并为同一产品对象和编辑路径。
+- 插入内容保留光标与视口，并使用临时非红色提示。
+- 悬浮球和标题栏统一使用 Folio F 品牌 Logo。
+- GitHub 团队协作改为 Windows/macOS 共用主线和平台分支。
 
 ## 0.1.0-alpha.3 — 2026-07-26
 
