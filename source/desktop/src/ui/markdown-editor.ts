@@ -22,6 +22,8 @@ import {
 } from "@codemirror/language";
 import { markdown } from "@codemirror/lang-markdown";
 import { tags } from "@lezer/highlight";
+import { Strikethrough, TaskList } from "@lezer/markdown";
+import { scanMarkdownLines } from "../domain/markdown";
 
 export interface MarkdownEditorCallbacks {
   onChange: () => void;
@@ -60,26 +62,39 @@ const insertionHighlightField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-function markdownLineDecorations(state: EditorState): DecorationSet {
-  const decorations: Array<ReturnType<Decoration["range"]>> = [];
-  for (let lineNumber = 1; lineNumber <= state.doc.lines; lineNumber += 1) {
-    const line = state.doc.line(lineNumber);
+export function markdownLineClassNames(markdown: string): Array<{ start: number; classes: string[] }> {
+  return scanMarkdownLines(markdown).map((line) => {
     const text = line.text;
-    const heading = /^(#{1,3})\s/.exec(text);
+    const classes: string[] = [];
+    if (line.inFencedCode) {
+      classes.push("cm-md-code-block");
+      if (line.opensFence) classes.push("cm-md-code-block-first", "cm-md-fence");
+      if (line.closesFence) classes.push("cm-md-code-block-last", "cm-md-fence");
+      return { start: line.start, classes };
+    }
+
+    const heading = /^(#{1,6})\s/.exec(text);
     if (heading) {
-      decorations.push(
-        Decoration.line({
-          class: `cm-md-heading cm-md-heading-${heading[1]?.length ?? 1}`,
-        }).range(line.from),
-      );
-      continue;
+      classes.push("cm-md-heading", `cm-md-heading-${heading[1]?.length ?? 1}`);
+      return { start: line.start, classes };
     }
     if (/^\s*>\s?/.test(text)) {
-      decorations.push(Decoration.line({ class: "cm-md-quote" }).range(line.from));
+      classes.push("cm-md-quote");
     } else if (/^\s*(?:[-+*]|\d+\.)\s/.test(text)) {
-      decorations.push(Decoration.line({ class: "cm-md-list" }).range(line.from));
-    } else if (/^\s*```/.test(text)) {
-      decorations.push(Decoration.line({ class: "cm-md-fence" }).range(line.from));
+      classes.push("cm-md-list");
+      if (/^\s*[-+*]\s+\[[ xX]\]\s/u.test(text)) classes.push("cm-md-task");
+    } else if (/^\s{0,3}(?:(?:---+|\*\*\*+|___+)\s*)$/u.test(text)) {
+      classes.push("cm-md-divider");
+    }
+    return { start: line.start, classes };
+  });
+}
+
+function markdownLineDecorations(state: EditorState): DecorationSet {
+  const decorations: Array<ReturnType<Decoration["range"]>> = [];
+  for (const line of markdownLineClassNames(state.doc.toString())) {
+    if (line.classes.length > 0) {
+      decorations.push(Decoration.line({ class: line.classes.join(" ") }).range(line.start));
     }
   }
   return Decoration.set(decorations, true);
@@ -94,13 +109,19 @@ const markdownLineField = StateField.define<DecorationSet>({
 });
 
 const markdownHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading, color: "#20231f", fontWeight: "650" },
+  { tag: tags.heading1, color: "#20241f", fontWeight: "700" },
+  { tag: tags.heading2, color: "#242a24", fontWeight: "680" },
+  { tag: tags.heading3, color: "#2c352e", fontWeight: "650" },
+  { tag: [tags.heading4, tags.heading5, tags.heading6], color: "#39463e", fontWeight: "620" },
   { tag: [tags.strong, tags.emphasis], color: "#24352c" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: [tags.monospace, tags.string], color: "#496255" },
+  { tag: tags.strikethrough, color: "#7e8882", textDecoration: "line-through" },
+  { tag: [tags.monospace, tags.string], color: "#365846", backgroundColor: "rgba(226, 235, 230, 0.82)", borderRadius: "3px" },
   { tag: tags.quote, color: "#67746d" },
   { tag: [tags.link, tags.url], color: "#39775d", textDecoration: "underline" },
+  { tag: tags.contentSeparator, color: "#8aa093" },
+  { tag: tags.atom, color: "#398261", fontWeight: "650" },
   { tag: tags.meta, color: "#8a958d" },
 ]);
 
@@ -157,8 +178,21 @@ const editorTheme = EditorView.theme({
   ".cm-md-heading-3": {
     fontSize: "1.06em",
   },
+  ".cm-md-heading-4": {
+    fontSize: "1em",
+  },
+  ".cm-md-heading-5": {
+    fontSize: "0.96em",
+  },
+  ".cm-md-heading-6": {
+    fontSize: "0.92em",
+    color: "#4a5a51",
+  },
   ".cm-md-list": {
     paddingLeft: "0.35em",
+  },
+  ".cm-md-task": {
+    color: "#34463c",
   },
   ".cm-md-quote": {
     color: "#637069",
@@ -167,13 +201,35 @@ const editorTheme = EditorView.theme({
     backgroundColor: "rgba(236, 243, 239, 0.58)",
   },
   ".cm-md-fence": {
-    color: "#4f6257",
-    backgroundColor: "rgba(231, 237, 233, 0.72)",
+    color: "#718078",
+  },
+  ".cm-md-code-block": {
+    color: "#3d4c43",
+    backgroundColor: "rgba(231, 237, 233, 0.76)",
+    fontFamily: '"Cascadia Code", "SFMono-Regular", Consolas, monospace',
+    fontSize: "0.9em",
+    paddingLeft: "12px",
+    paddingRight: "12px",
+  },
+  ".cm-md-code-block-first": {
+    borderTopLeftRadius: "8px",
+    borderTopRightRadius: "8px",
+    paddingTop: "6px",
+  },
+  ".cm-md-code-block-last": {
+    borderBottomLeftRadius: "8px",
+    borderBottomRightRadius: "8px",
+    paddingBottom: "6px",
+  },
+  ".cm-md-divider": {
+    color: "#93a198",
+    letterSpacing: "0.12em",
+    opacity: "0.8",
   },
   ".cm-insert-highlight": {
-    backgroundColor: "rgba(197, 222, 209, 0.76)",
-    borderRadius: "4px",
-    boxShadow: "0 0 0 2px rgba(94, 145, 118, 0.14)",
+    backgroundColor: "rgba(104, 157, 130, 0.16)",
+    borderRadius: "3px",
+    boxShadow: "inset 0 -1px 0 rgba(70, 125, 96, 0.24)",
   },
 });
 
@@ -186,7 +242,7 @@ export class MarkdownEditor {
     callbacks: MarkdownEditorCallbacks,
   ) {
     const extensions: Extension[] = [
-      markdown(),
+      markdown({ extensions: [Strikethrough, TaskList] }),
       syntaxHighlighting(markdownHighlightStyle),
       markdownLineField,
       insertionHighlightField,
@@ -234,11 +290,11 @@ export class MarkdownEditor {
     return this.view.state.doc.toString();
   }
 
-  setValue(content: string): void {
+  setValue(content: string, caret = this.selectionStart): void {
     this.suppressChange = true;
     this.view.dispatch({
       changes: { from: 0, to: this.view.state.doc.length, insert: content },
-      selection: { anchor: Math.min(content.length, this.selectionStart) },
+      selection: { anchor: Math.max(0, Math.min(content.length, caret)) },
     });
     this.suppressChange = false;
   }

@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { ComposerMode } from "../domain/models";
-import type { PlatformAdapter, WindowEntry } from "./platform-adapter";
+import type { CollapseRequest, PlatformAdapter, WindowEntry } from "./platform-adapter";
 
 export class TauriPlatformAdapter implements PlatformAdapter {
   private orbMenu: Menu | null = null;
@@ -47,8 +47,16 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     await this.orbMenu.popup(undefined, getCurrentWindow());
   }
 
-  async collapseComposer(): Promise<void> {
-    await invoke("show_orb");
+  async requestCollapse(): Promise<number> {
+    return invoke<number>("request_collapse");
+  }
+
+  async confirmCollapse(requestId: number): Promise<boolean> {
+    return invoke<boolean>("confirm_collapse", { requestId });
+  }
+
+  async rejectCollapse(requestId: number): Promise<void> {
+    await invoke("reject_collapse", { requestId });
   }
 
   async setComposerMode(_mode: ComposerMode): Promise<void> {
@@ -100,6 +108,14 @@ export class TauriPlatformAdapter implements PlatformAdapter {
     return listen("folio://before-quit", () => {
       void handler();
     });
+  }
+
+  async onDefaultOpenRequested(handler: () => void): Promise<() => void> {
+    return listen("folio://default-open", handler);
+  }
+
+  async onCollapseRequested(handler: (request: CollapseRequest) => void): Promise<() => void> {
+    return listen<CollapseRequest>("folio://before-collapse", (event) => handler(event.payload));
   }
 
   async confirmQuit(): Promise<void> {

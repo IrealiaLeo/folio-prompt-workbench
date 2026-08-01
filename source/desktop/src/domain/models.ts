@@ -1,6 +1,5 @@
 export const APP_VERSION = "0.1.0-alpha.3";
 export const SCHEMA_VERSION = 1;
-export const MAX_VERSIONS = 20;
 
 export type ComposerMode = "quick" | "full";
 
@@ -31,18 +30,8 @@ export interface LibraryPrompt {
 export interface WorkspaceSettings {
   collapseAfterCopy: boolean;
   retainDraftOnClose: boolean;
-  defaultEntry: "draft" | "last";
+  defaultEntry: "draft" | "library";
   shortcut: string;
-}
-
-export interface ReusableBlock {
-  id: string;
-  title: string;
-  category: string;
-  content: string;
-  folderId?: string;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface PromptVersion {
@@ -61,12 +50,12 @@ export interface WorkspaceState {
   folders: PromptFolder[];
   tags: string[];
   settings: WorkspaceSettings;
-  reusableBlocks: ReusableBlock[];
   versions: PromptVersion[];
 }
 
 export interface MarkdownSection {
   title: string;
+  level: number;
   start: number;
   end: number;
 }

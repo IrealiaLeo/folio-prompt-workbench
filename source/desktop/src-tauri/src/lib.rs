@@ -3,6 +3,7 @@ mod database;
 mod platform;
 mod state;
 mod tray;
+mod workspace_store;
 
 use state::AppState;
 use tauri::{Manager, WindowEvent};
@@ -50,7 +51,9 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::show_quick,
-            commands::show_orb,
+            commands::request_collapse,
+            commands::confirm_collapse,
+            commands::reject_collapse,
             commands::hide_orb,
             commands::request_quit,
             commands::set_composer_mode,
@@ -59,9 +62,22 @@ pub fn run() {
             commands::write_workspace_file,
             commands::read_workspace_file,
             commands::create_safety_backup,
-            commands::take_startup_warning
+            commands::take_startup_warning,
+            workspace_store::initialize_workspace_atomic,
+            workspace_store::save_library_prompt_atomic,
+            workspace_store::create_version_atomic,
+            workspace_store::rename_version_atomic,
+            workspace_store::delete_version_atomic,
+            workspace_store::restore_version_atomic,
+            workspace_store::rename_tag_atomic,
+            workspace_store::delete_tag_atomic,
+            workspace_store::delete_folder_atomic,
+            workspace_store::replace_workspace_atomic
         ])
         .setup(move |app| {
+            // SQL is not preloaded. This consistent snapshot therefore completes
+            // before the webview can call Database.load and execute migrations.
+            database::backup_before_schema_5(app.handle())?;
             platform::configure_application(app)?;
             platform::place_initial_windows(app.handle())?;
             tray::install(app)?;
@@ -82,8 +98,8 @@ pub fn run() {
                         let state = app_handle.state::<AppState>();
                         if !state.is_quitting() {
                             api.prevent_close();
-                            if let Err(error) = commands::show_orb_internal(&app_handle) {
-                                log::error!("failed to return to orb on close: {error}");
+                            if let Err(error) = commands::request_collapse_internal(&app_handle) {
+                                log::error!("failed to request collapse on close: {error}");
                             }
                         }
                     }
@@ -92,8 +108,8 @@ pub fn run() {
                         let state = app_handle.state::<AppState>();
                         let should_collapse = !state.composer.lock().pinned && !state.is_quitting();
                         if should_collapse {
-                            if let Err(error) = commands::show_orb_internal(&app_handle) {
-                                log::error!("failed to collapse unpinned composer: {error}");
+                            if let Err(error) = commands::request_collapse_internal(&app_handle) {
+                                log::error!("failed to request collapse on focus loss: {error}");
                             }
                         }
                     }

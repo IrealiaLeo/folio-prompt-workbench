@@ -49,7 +49,7 @@ shell access is deliberately not granted.
 
 ## Local database
 
-The SQL plugin preloads `sqlite:folio.db` in Tauri's app-specific data area.
+The Rust setup creates any required pre-migration backup before the frontend explicitly loads `sqlite:folio.db`.
 Migration 1 creates:
 
 - `prompts`

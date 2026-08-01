@@ -61,6 +61,13 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "category": "Productivity",
     "shortDescription": "A local-first Prompt authoring companion.",
     "longDescription": "Folio helps AI-heavy users write, reuse, and preserve structured Prompts without leaving their current workflow.",
@@ -71,13 +78,6 @@
     },
     "macOS": {
       "minimumSystemVersion": "11.0"
-    }
-  },
-  "plugins": {
-    "sql": {
-      "preload": [
-        "sqlite:folio.db"
-      ]
     }
   }
 }

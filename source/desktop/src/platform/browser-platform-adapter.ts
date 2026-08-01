@@ -1,7 +1,9 @@
 import type { ComposerMode } from "../domain/models";
-import type { PlatformAdapter, WindowEntry } from "./platform-adapter";
+import type { CollapseRequest, PlatformAdapter, WindowEntry } from "./platform-adapter";
 
 export class BrowserPlatformAdapter implements PlatformAdapter {
+  private nextCollapseRequestId = 0;
+  private pendingCollapseRequestId: number | null = null;
   async getWindowEntry(): Promise<WindowEntry> {
     const entry = new URLSearchParams(window.location.search).get("window");
     return entry === "orb" ? "orb" : "composer";
@@ -12,8 +14,10 @@ export class BrowserPlatformAdapter implements PlatformAdapter {
   }
 
   async openComposer(): Promise<void> {
+    this.pendingCollapseRequestId = null;
     const url = new URL(window.location.href);
     url.searchParams.set("window", "composer");
+    url.searchParams.set("defaultOpen", "1");
     window.location.assign(url);
   }
 
@@ -21,10 +25,27 @@ export class BrowserPlatformAdapter implements PlatformAdapter {
     return Promise.resolve();
   }
 
-  async collapseComposer(): Promise<void> {
+  async requestCollapse(): Promise<number> {
+    if (this.pendingCollapseRequestId !== null) return this.pendingCollapseRequestId;
+    const requestId = ++this.nextCollapseRequestId;
+    this.pendingCollapseRequestId = requestId;
+    window.dispatchEvent(new CustomEvent<CollapseRequest>("folio-before-collapse", {
+      detail: { requestId },
+    }));
+    return requestId;
+  }
+
+  async confirmCollapse(requestId: number): Promise<boolean> {
+    if (this.pendingCollapseRequestId !== requestId) return false;
+    this.pendingCollapseRequestId = null;
     const url = new URL(window.location.href);
     url.searchParams.set("window", "orb");
     window.location.assign(url);
+    return true;
+  }
+
+  async rejectCollapse(requestId: number): Promise<void> {
+    if (this.pendingCollapseRequestId === requestId) this.pendingCollapseRequestId = null;
   }
 
   async setComposerMode(mode: ComposerMode): Promise<void> {
@@ -72,6 +93,21 @@ export class BrowserPlatformAdapter implements PlatformAdapter {
 
   async onQuitRequested(_handler: () => Promise<void>): Promise<() => void> {
     return Promise.resolve(() => undefined);
+  }
+
+  async onDefaultOpenRequested(handler: () => void): Promise<() => void> {
+    const listener = () => handler();
+    window.addEventListener("folio-default-open", listener);
+    if (new URLSearchParams(window.location.search).get("defaultOpen") === "1") queueMicrotask(handler);
+    return () => window.removeEventListener("folio-default-open", listener);
+  }
+
+  async onCollapseRequested(handler: (request: CollapseRequest) => void): Promise<() => void> {
+    const listener = (event: Event) => {
+      handler((event as CustomEvent<CollapseRequest>).detail);
+    };
+    window.addEventListener("folio-before-collapse", listener);
+    return () => window.removeEventListener("folio-before-collapse", listener);
   }
 
   async confirmQuit(): Promise<void> {

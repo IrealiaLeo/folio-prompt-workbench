@@ -1,16 +1,93 @@
 import type { MarkdownSection } from "./models";
 
-const LEVEL_TWO_HEADING = /^##\s+(.+)$/gm;
+interface OutlineHeading {
+  title: string;
+  level: number;
+  start: number;
+}
+
+export interface MarkdownSourceLine {
+  text: string;
+  start: number;
+  inFencedCode: boolean;
+  opensFence: boolean;
+  closesFence: boolean;
+}
+
+export function scanMarkdownLines(markdown: string): MarkdownSourceLine[] {
+  const result: MarkdownSourceLine[] = [];
+  const lines = markdown.matchAll(/[^\r\n]*(?:\r\n|\n|\r|$)/gu);
+  let fence: { marker: "`" | "~"; length: number } | null = null;
+
+  for (const lineMatch of lines) {
+    const sourceLine = lineMatch[0];
+    if (!sourceLine) break;
+    const text = sourceLine.replace(/(?:\r\n|\n|\r)$/u, "");
+    const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(text);
+    let opensFence = false;
+    let closesFence = false;
+
+    if (fence) {
+      closesFence = Boolean(
+        fenceMatch
+        && fenceMatch[1]?.[0] === fence.marker
+        && fenceMatch[1].length >= fence.length
+        && !fenceMatch[2]?.trim(),
+      );
+      result.push({
+        text,
+        start: lineMatch.index ?? 0,
+        inFencedCode: true,
+        opensFence,
+        closesFence,
+      });
+      if (closesFence) fence = null;
+      continue;
+    }
+
+    if (fenceMatch) {
+      const marker = fenceMatch[1] ?? "```";
+      fence = { marker: marker[0] as "`" | "~", length: marker.length };
+      opensFence = true;
+    }
+    result.push({
+      text,
+      start: lineMatch.index ?? 0,
+      inFencedCode: opensFence,
+      opensFence,
+      closesFence,
+    });
+  }
+  return result;
+}
+
+function extractOutlineHeadings(markdown: string): OutlineHeading[] {
+  const headings: OutlineHeading[] = [];
+  for (const line of scanMarkdownLines(markdown)) {
+    if (line.inFencedCode) continue;
+    const heading = /^(#{2,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/u.exec(line.text);
+    if (heading) {
+      headings.push({
+        title: heading[2]?.trim() || "未命名章节",
+        level: heading[1]?.length ?? 2,
+        start: line.start,
+      });
+    }
+  }
+  return headings;
+}
 
 export function extractSections(markdown: string): MarkdownSection[] {
-  const headings = [...markdown.matchAll(LEVEL_TWO_HEADING)];
+  const headings = extractOutlineHeadings(markdown);
   return headings.map((heading, index) => {
-    const start = heading.index ?? 0;
-    const nextHeading = headings[index + 1];
+    const nextPeerOrParent = headings
+      .slice(index + 1)
+      .find((candidate) => candidate.level <= heading.level);
     return {
-      title: heading[1]?.trim() || "未命名章节",
-      start,
-      end: nextHeading?.index ?? markdown.length,
+      title: heading.title,
+      level: heading.level,
+      start: heading.start,
+      end: nextPeerOrParent?.start ?? markdown.length,
     };
   });
 }

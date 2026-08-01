@@ -1,5 +1,6 @@
 import type { PlatformAdapter } from "../platform/platform-adapter";
 import { queryRequired } from "./dom";
+import brandIconUrl from "../../src-tauri/icons/app-icon.svg?url";
 
 export class OrbView {
   constructor(
@@ -10,8 +11,8 @@ export class OrbView {
   mount(): void {
     document.body.className = "orb-surface";
     this.root.innerHTML = `
-      <button class="folio-orb" type="button" aria-label="打开 Folio Prompt 编辑器">
-        <span class="folio-mark" aria-hidden="true"><i></i><i></i></span>
+      <button class="folio-orb" type="button" aria-label="打开 Folio Prompt 编辑器" title="打开 Folio">
+        <img class="orb-brand-icon" src="${brandIconUrl}" alt="" aria-hidden="true" />
         <span class="orb-pulse" aria-hidden="true"></span>
       </button>
     `;

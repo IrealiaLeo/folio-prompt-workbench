@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="132" fill="#252724"/>
-  <rect x="142" y="142" width="228" height="228" rx="72" fill="none" stroke="#fbfbf8" stroke-width="30"/>
-  <rect x="175" y="175" width="162" height="162" rx="54" fill="none" stroke="#fbfbf8" stroke-opacity=".28" stroke-width="24" transform="rotate(45 256 256)"/>
+  <g transform="translate(51.2 51.2) scale(.8)">
+    <rect width="512" height="512" rx="132" fill="#252724"/>
+    <rect x="142" y="142" width="228" height="228" rx="72" fill="none" stroke="#fbfbf8" stroke-width="30"/>
+    <rect x="175" y="175" width="162" height="162" rx="54" fill="none" stroke="#fbfbf8" stroke-opacity=".28" stroke-width="24" transform="rotate(45 256 256)"/>
+  </g>
 </svg>

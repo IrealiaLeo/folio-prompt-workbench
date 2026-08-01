@@ -3,7 +3,6 @@ import type {
   LibraryPrompt,
   PromptFolder,
   PromptVersion,
-  ReusableBlock,
   WorkspaceState,
 } from "../domain/models";
 
@@ -20,11 +19,11 @@ export interface WorkspaceRepository {
   saveFolder(folder: PromptFolder): Promise<void>;
   deleteFolder(id: string): Promise<void>;
   saveTag(tag: string): Promise<void>;
+  renameTag(currentName: string, nextName: string): Promise<void>;
   deleteTag(tag: string): Promise<void>;
-  saveReusableBlock(block: ReusableBlock): Promise<void>;
-  deleteReusableBlock(id: string): Promise<void>;
-  saveVersion(version: PromptVersion): Promise<void>;
+  createVersion(version: PromptVersion): Promise<void>;
+  renameVersion(id: string, label: string): Promise<void>;
+  restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void>;
   deleteVersion(id: string): Promise<void>;
-  deleteVersionsBeyond(promptId: string, limit: number): Promise<void>;
   replaceWorkspace(workspace: WorkspaceState): Promise<void>;
 }

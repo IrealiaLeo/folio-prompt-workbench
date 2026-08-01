@@ -4,7 +4,6 @@ import {
   type LibraryPrompt,
   type PromptFolder,
   type WorkspaceSettings,
-  type ReusableBlock,
   type WorkspaceState,
 } from "./models";
 
@@ -26,34 +25,8 @@ const SEED_PROMPT = `## 背景与核心目标
 
 先给出结论，再说明关键判断与验收方式。`;
 
-const seedBlocks: Array<Pick<ReusableBlock, "id" | "title" | "category" | "content" | "folderId">> = [
-  {
-    id: "seed-development-standard",
-    title: "开发与验证规范",
-    category: "规范",
-    folderId: "folder-development",
-    content:
-      "开发前先阅读现有目录、说明文档和约束文件。将任务拆分为可独立验证的小模块，每完成一个模块立即运行最小测试；不得覆盖用户已有修改。",
-  },
-  {
-    id: "seed-output-format",
-    title: "交付说明格式",
-    category: "格式",
-    folderId: "folder-content",
-    content:
-      "交付时先给出最终结果，再说明核心修改、验证结果和使用方式。没有完成或没有验证的内容必须明确标注。",
-  },
-  {
-    id: "seed-acceptance",
-    title: "MVP 验收标准",
-    category: "验收",
-    folderId: "folder-development",
-    content:
-      "- 核心正常流程可以完整跑通。\n- 用户输入在应用重启后仍然存在。\n- 关键交互提供明确的成功或失败反馈。\n- 错误状态不会破坏已有数据。",
-  },
-];
-
 const seedFolders: Array<Pick<PromptFolder, "id" | "name">> = [
+  { id: "folder-inbox", name: "未分类" },
   { id: "folder-product", name: "产品分析与需求" },
   { id: "folder-development", name: "开发与测试" },
   { id: "folder-content", name: "内容与运营" },
@@ -115,11 +88,6 @@ export function createSeedWorkspace(now = new Date().toISOString()): WorkspaceSt
     folders: seedFolders.map((folder) => ({ ...folder, createdAt: now, updatedAt: now })),
     tags: [...new Set(seedLibrary.flatMap((prompt) => prompt.tags))],
     settings,
-    reusableBlocks: seedBlocks.map((block) => ({
-      ...block,
-      createdAt: now,
-      updatedAt: now,
-    })),
     libraryPrompts: seedLibrary.map((prompt) => ({ ...prompt, createdAt: now, updatedAt: now })),
     versions: [
       {

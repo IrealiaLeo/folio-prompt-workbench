@@ -1,4 +1,7 @@
-use crate::{platform, state::AppState};
+use crate::{
+    platform,
+    state::{AppState, CollapseRequestAction},
+};
 use serde::Serialize;
 use std::{
     fs,
@@ -14,6 +17,12 @@ pub struct WindowMode {
     pub pinned: bool,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollapseRequest {
+    pub request_id: u64,
+}
+
 fn window(app: &AppHandle, label: &str) -> Result<tauri::WebviewWindow, String> {
     app.get_webview_window(label)
         .ok_or_else(|| format!("required window `{label}` is unavailable"))
@@ -21,6 +30,10 @@ fn window(app: &AppHandle, label: &str) -> Result<tauri::WebviewWindow, String> 
 
 pub fn show_quick_internal(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
+    // Keep invalidation and the visible transition atomic with respect to a
+    // concurrent confirm, so an obsolete confirm cannot hide a reopened window.
+    let mut collapse = state.collapse.lock();
+    collapse.reopen();
     let pinned = state.composer.lock().pinned;
     let composer = window(app, "composer")?;
     let orb = window(app, "orb")?;
@@ -29,10 +42,12 @@ pub fn show_quick_internal(app: &AppHandle) -> Result<(), String> {
     composer.show().map_err(|error| error.to_string())?;
     composer.set_focus().map_err(|error| error.to_string())?;
     orb.hide().map_err(|error| error.to_string())?;
+    app.emit_to("composer", "folio://default-open", ())
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
-pub fn show_orb_internal(app: &AppHandle) -> Result<(), String> {
+fn commit_collapse_internal(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     state.composer.lock().expanded = false;
 
@@ -47,6 +62,24 @@ pub fn show_orb_internal(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+pub fn request_collapse_internal(app: &AppHandle) -> Result<u64, String> {
+    let state = app.state::<AppState>();
+    let action = state.collapse.lock().request();
+    let request_id = match action {
+        CollapseRequestAction::Emit(request_id) => request_id,
+        CollapseRequestAction::Existing(request_id) => request_id,
+    };
+    // Re-emitting an existing request is safe because the frontend deduplicates
+    // by request id, and it recovers if an early webview event was not observed.
+    app.emit_to(
+        "composer",
+        "folio://before-collapse",
+        CollapseRequest { request_id },
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(request_id)
+}
+
 pub fn hide_orb_internal(app: &AppHandle) -> Result<(), String> {
     window(app, "orb")?
         .hide()
@@ -56,7 +89,7 @@ pub fn hide_orb_internal(app: &AppHandle) -> Result<(), String> {
 pub fn toggle_visibility_internal(app: &AppHandle) -> Result<(), String> {
     let composer = window(app, "composer")?;
     if composer.is_visible().map_err(|error| error.to_string())? {
-        show_orb_internal(app)
+        request_collapse_internal(app).map(|_| ())
     } else {
         show_quick_internal(app)
     }
@@ -76,8 +109,29 @@ pub fn show_quick(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn show_orb(app: AppHandle) -> Result<(), String> {
-    show_orb_internal(&app)
+pub fn request_collapse(app: AppHandle) -> Result<u64, String> {
+    request_collapse_internal(&app)
+}
+
+#[tauri::command]
+pub fn confirm_collapse(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request_id: u64,
+) -> Result<bool, String> {
+    // Hold the handshake lock through the window transition. A concurrent
+    // show_quick either invalidates first or runs after this commit and wins.
+    let mut collapse = state.collapse.lock();
+    if !collapse.confirm(request_id) {
+        return Ok(false);
+    }
+    commit_collapse_internal(&app)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn reject_collapse(state: State<'_, AppState>, request_id: u64) -> bool {
+    state.collapse.lock().reject(request_id)
 }
 
 #[tauri::command]

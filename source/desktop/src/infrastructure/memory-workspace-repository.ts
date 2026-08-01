@@ -1,4 +1,4 @@
-import { MAX_VERSIONS, type LibraryPrompt, type PromptDocument, type PromptFolder, type PromptVersion, type ReusableBlock, type WorkspaceState } from "../domain/models";
+import { type LibraryPrompt, type PromptDocument, type PromptFolder, type PromptVersion, type WorkspaceState } from "../domain/models";
 import { createSeedWorkspace } from "../domain/seed";
 import type { WorkspaceRepository } from "./workspace-repository";
 
@@ -35,7 +35,7 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
 
   async deleteFolder(id: string): Promise<void> {
     this.state.folders = this.state.folders.filter((folder) => folder.id !== id);
-    const fallback = this.state.folders.find((folder) => folder.name === "未分类");
+    const fallback = this.state.folders.find((folder) => folder.id === "folder-inbox");
     if (fallback) {
       this.state.libraryPrompts = this.state.libraryPrompts.map((prompt) => prompt.folderId === id ? { ...prompt, folderId: fallback.id } : prompt);
     }
@@ -50,34 +50,34 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
     this.state.libraryPrompts = this.state.libraryPrompts.map((prompt) => ({ ...prompt, tags: prompt.tags.filter((item) => item !== tag) }));
   }
 
-  async saveReusableBlock(block: ReusableBlock): Promise<void> {
-    const index = this.state.reusableBlocks.findIndex((item) => item.id === block.id);
-    if (index >= 0) {
-      this.state.reusableBlocks[index] = structuredClone(block);
-    } else {
-      this.state.reusableBlocks.unshift(structuredClone(block));
+  async renameTag(currentName: string, nextName: string): Promise<void> {
+    if (!nextName || (currentName !== nextName && this.state.tags.includes(nextName))) {
+      throw new Error("Tag name already exists.");
     }
+    this.state.tags = this.state.tags.map((tag) => tag === currentName ? nextName : tag);
+    this.state.libraryPrompts = this.state.libraryPrompts.map((prompt) => ({
+      ...prompt,
+      tags: prompt.tags.map((tag) => tag === currentName ? nextName : tag),
+    }));
   }
 
-  async deleteReusableBlock(id: string): Promise<void> {
-    this.state.reusableBlocks = this.state.reusableBlocks.filter((block) => block.id !== id);
-  }
-
-  async saveVersion(version: PromptVersion): Promise<void> {
+  async createVersion(version: PromptVersion): Promise<void> {
     this.state.versions.unshift(structuredClone(version));
-    this.state.versions = this.state.versions.slice(0, MAX_VERSIONS);
+  }
+
+  async renameVersion(id: string, label: string): Promise<void> {
+    const version = this.state.versions.find((item) => item.id === id);
+    if (!version) throw new Error("History version does not exist.");
+    version.label = label;
+  }
+
+  async restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void> {
+    this.state.versions.unshift(structuredClone(safetySnapshot));
+    this.state.prompt = structuredClone(restoredPrompt);
   }
 
   async deleteVersion(id: string): Promise<void> {
     this.state.versions = this.state.versions.filter((version) => version.id !== id);
-  }
-
-  async deleteVersionsBeyond(promptId: string, limit: number): Promise<void> {
-    const retained = this.state.versions
-      .filter((version) => version.promptId === promptId)
-      .slice(0, limit);
-    const otherPrompts = this.state.versions.filter((version) => version.promptId !== promptId);
-    this.state.versions = [...retained, ...otherPrompts];
   }
 
   async replaceWorkspace(workspace: WorkspaceState): Promise<void> {

@@ -1,7 +1,6 @@
 import {
   SCHEMA_VERSION,
   type PromptVersion,
-  type ReusableBlock,
   type WorkspaceState,
 } from "./models";
 
@@ -39,10 +38,23 @@ export function parseWorkspaceExport(source: string): WorkspaceState {
 
 function normalizeWorkspace(value: unknown): unknown {
   if (!isRecord(value)) return null;
+  const folders = Array.isArray(value.folders) ? value.folders : [];
+  const fallbackFolderId = folders.find((folder) => isRecord(folder) && folder.name === "未分类")?.id;
+  const legacyPrompts = Array.isArray(value.reusableBlocks)
+    ? value.reusableBlocks.filter(isLegacyReusableBlock).map((block) => ({
+      id: `imported-${block.id}`,
+      title: block.title,
+      content: block.content,
+      folderId: typeof block.folderId === "string" ? block.folderId : fallbackFolderId,
+      tags: block.category ? [block.category] : [],
+      createdAt: block.createdAt,
+      updatedAt: block.updatedAt,
+    })).filter((prompt) => typeof prompt.folderId === "string")
+    : [];
   return {
     ...value,
-    libraryPrompts: Array.isArray(value.libraryPrompts) ? value.libraryPrompts : [],
-    folders: Array.isArray(value.folders) ? value.folders : [],
+    libraryPrompts: [...(Array.isArray(value.libraryPrompts) ? value.libraryPrompts : []), ...legacyPrompts],
+    folders,
     tags: Array.isArray(value.tags) ? value.tags : [],
     settings: isRecord(value.settings) ? value.settings : {
       collapseAfterCopy: true,
@@ -67,8 +79,6 @@ function isWorkspace(value: unknown): value is WorkspaceState {
     && Array.isArray(value.tags)
     && value.tags.every((tag) => typeof tag === "string")
     && isSettings(value.settings)
-    && Array.isArray(value.reusableBlocks)
-    && value.reusableBlocks.every(isReusableBlock)
     && Array.isArray(value.versions)
     && value.versions.every(isPromptVersion);
 }
@@ -88,11 +98,13 @@ function isSettings(value: unknown): boolean {
   return isRecord(value)
     && typeof value.collapseAfterCopy === "boolean"
     && typeof value.retainDraftOnClose === "boolean"
-    && (value.defaultEntry === "draft" || value.defaultEntry === "last")
+    && (value.defaultEntry === "draft" || value.defaultEntry === "library")
     && typeof value.shortcut === "string";
 }
 
-function isReusableBlock(value: unknown): value is ReusableBlock {
+function isLegacyReusableBlock(value: unknown): value is Record<string, unknown> & {
+  id: string; title: string; category: string; content: string; createdAt: string; updatedAt: string;
+} {
   return isRecord(value)
     && hasStrings(value, ["id", "title", "category", "content", "createdAt", "updatedAt"]);
 }
