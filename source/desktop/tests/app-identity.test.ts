@@ -6,7 +6,7 @@ import loggingSource from "../src-tauri/src/logging.rs?raw";
 import modelsSource from "../src/domain/models.ts?raw";
 import versionFile from "../VERSION?raw";
 
-const VERSION = "0.1.0-alpha.3.v3.1";
+const VERSION = "0.1.0-alpha.3.v3.2";
 const IDENTIFIER = "app.folio.prompt.v3preview";
 
 describe("V3 Preview application identity", () => {

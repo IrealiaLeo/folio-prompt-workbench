@@ -129,4 +129,15 @@ describe("MemoryWorkspaceRepository contract", () => {
     expect(reloaded.prompt).toEqual(restored);
     expect(reloaded.versions[0]).toEqual(safety);
   });
+
+  it("restores a draft without creating an automatic snapshot when requested", async () => {
+    const repository = new MemoryWorkspaceRepository();
+    const workspace = await repository.loadWorkspace();
+    const restored = { ...workspace.prompt, title: "不保存当前", content: "直接恢复", updatedAt: "2026-08-03T01:00:01.000Z" };
+
+    await repository.restoreVersion(null, restored);
+    const reloaded = await repository.loadWorkspace();
+    expect(reloaded.prompt).toEqual(restored);
+    expect(reloaded.versions).toHaveLength(workspace.versions.length);
+  });
 });

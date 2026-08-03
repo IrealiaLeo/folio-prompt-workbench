@@ -68,7 +68,6 @@ export function createSeedWorkspace(now = new Date().toISOString()): WorkspaceSt
   const settings: WorkspaceSettings = {
     collapseAfterCopy: true,
     retainDraftOnClose: true,
-    defaultEntry: "draft",
     shortcut: "CommandOrControl+Shift+Space",
   };
   return {

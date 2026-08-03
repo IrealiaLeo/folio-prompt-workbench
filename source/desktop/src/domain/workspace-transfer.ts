@@ -46,12 +46,24 @@ function normalizeWorkspace(value: unknown): unknown {
     ...value,
     libraryPrompts: Array.isArray(value.libraryPrompts) ? value.libraryPrompts : [],
     folders,
-    settings: isRecord(value.settings) ? value.settings : {
+    settings: normalizeSettings(value.settings),
+  };
+}
+
+function normalizeSettings(value: unknown): WorkspaceState["settings"] {
+  if (!isRecord(value)) {
+    return {
       collapseAfterCopy: true,
       retainDraftOnClose: true,
-      defaultEntry: "draft",
       shortcut: "CommandOrControl+Shift+Space",
-    },
+    };
+  }
+  return {
+    collapseAfterCopy: value.collapseAfterCopy !== false,
+    retainDraftOnClose: value.retainDraftOnClose !== false,
+    shortcut: typeof value.shortcut === "string" && value.shortcut
+      ? value.shortcut
+      : "CommandOrControl+Shift+Space",
   };
 }
 
@@ -93,7 +105,6 @@ function isSettings(value: unknown): boolean {
   return isRecord(value)
     && typeof value.collapseAfterCopy === "boolean"
     && typeof value.retainDraftOnClose === "boolean"
-    && (value.defaultEntry === "draft" || value.defaultEntry === "library")
     && typeof value.shortcut === "string";
 }
 

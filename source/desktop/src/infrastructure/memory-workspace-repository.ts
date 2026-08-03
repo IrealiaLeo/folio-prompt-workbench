@@ -79,8 +79,8 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
     version.label = label;
   }
 
-  async restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void> {
-    this.state.versions.unshift(structuredClone(safetySnapshot));
+  async restoreVersion(safetySnapshot: PromptVersion | null, restoredPrompt: PromptDocument): Promise<void> {
+    if (safetySnapshot) this.state.versions.unshift(structuredClone(safetySnapshot));
     this.state.prompt = structuredClone(restoredPrompt);
   }
 

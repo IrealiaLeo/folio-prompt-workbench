@@ -50,7 +50,7 @@ impl Default for ComposerState {
     fn default() -> Self {
         Self {
             expanded: false,
-            pinned: true,
+            pinned: false,
         }
     }
 }

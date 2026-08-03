@@ -7,7 +7,7 @@ const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8
 describe("Prompt library layout contract", () => {
   it("gives the library and search field more horizontal room with a folder manager", () => {
     expect(styles).toMatch(/\.library-dialog\s*\{[^}]*width:\s*min\(620px,/s);
-    expect(styles).toMatch(/\.library-dialog-search\s*\{[^}]*grid-template-columns:\s*18px minmax\(0, 1fr\) auto;/s);
+    expect(styles).toMatch(/\.library-dialog-search\s*\{[^}]*grid-template-columns:\s*18px minmax\(0, 1fr\);/s);
     expect(styles).toMatch(/\.library-dialog-search\s*\{[^}]*border-bottom:\s*1px solid rgb\(39 40 36 \/ 12%\);/s);
     expect(styles).toMatch(/\.library-manage-folder\s*\{[^}]*white-space:\s*nowrap;/s);
     expect(composerSource).toContain('class="secondary-button library-manage-folder"');

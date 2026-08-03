@@ -50,7 +50,6 @@ pub struct VersionWrite {
 pub struct SettingsWrite {
     collapse_after_copy: bool,
     retain_draft_on_close: bool,
-    default_entry: String,
     shortcut: String,
 }
 
@@ -166,7 +165,6 @@ async fn write_settings(
             "retainDraftOnClose",
             settings.retain_draft_on_close.to_string(),
         ),
-        ("defaultEntry", settings.default_entry.clone()),
         ("shortcut", settings.shortcut.clone()),
     ];
     for (key, value) in values {
@@ -383,11 +381,13 @@ async fn delete_version_in_pool(pool: &SqlitePool, version_id: &str) -> Result<(
 
 async fn restore_version_in_pool(
     pool: &SqlitePool,
-    safety_snapshot: &VersionWrite,
+    safety_snapshot: Option<&VersionWrite>,
     restored_prompt: &PromptWrite,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    write_version(&mut transaction, safety_snapshot).await?;
+    if let Some(snapshot) = safety_snapshot {
+        write_version(&mut transaction, snapshot).await?;
+    }
     let result =
         sqlx::query("UPDATE prompts SET title = ?, content = ?, updated_at = ? WHERE id = ?")
             .bind(&restored_prompt.title)
@@ -513,11 +513,11 @@ pub async fn delete_version_atomic(
 #[tauri::command]
 pub async fn restore_version_atomic(
     db_instances: State<'_, DbInstances>,
-    safety_snapshot: VersionWrite,
+    safety_snapshot: Option<VersionWrite>,
     restored_prompt: PromptWrite,
 ) -> Result<(), String> {
     let pool = sqlite_pool(&db_instances).await?;
-    restore_version_in_pool(&pool, &safety_snapshot, &restored_prompt)
+    restore_version_in_pool(&pool, safety_snapshot.as_ref(), &restored_prompt)
         .await
         .map_err(|error| persistence_error("restore version", error))
 }
@@ -749,7 +749,6 @@ mod tests {
             settings: SettingsWrite {
                 collapse_after_copy: false,
                 retain_draft_on_close: false,
-                default_entry: "library".to_owned(),
                 shortcut: "CommandOrControl+Shift+Space".to_owned(),
             },
         };
@@ -769,7 +768,7 @@ mod tests {
             .expect("reopen database with a new pool");
         let persisted = sqlx::query_as::<_, (String, String)>(
             "SELECT key, value FROM settings WHERE key IN \
-             ('collapseAfterCopy', 'retainDraftOnClose', 'defaultEntry') ORDER BY key",
+             ('collapseAfterCopy', 'retainDraftOnClose') ORDER BY key",
         )
         .fetch_all(&reopened_pool)
         .await
@@ -778,10 +777,16 @@ mod tests {
             persisted,
             vec![
                 ("collapseAfterCopy".to_owned(), "false".to_owned()),
-                ("defaultEntry".to_owned(), "library".to_owned()),
                 ("retainDraftOnClose".to_owned(), "false".to_owned()),
             ]
         );
+        let legacy_default_count = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM settings WHERE key = 'defaultEntry'",
+        )
+        .fetch_one(&reopened_pool)
+        .await
+        .expect("inspect removed default entry setting");
+        assert_eq!(legacy_default_count, 0);
 
         reopened_pool.close().await;
         let _ = std::fs::remove_file(&path);
@@ -808,7 +813,7 @@ mod tests {
             content: "旧版正文".to_owned(),
             updated_at: 3,
         };
-        restore_version_in_pool(&pool, &safety, &restored)
+        restore_version_in_pool(&pool, Some(&safety), &restored)
             .await
             .expect("restore version");
         let saved_title =
@@ -934,7 +939,7 @@ mod tests {
             content: "旧版正文".to_owned(),
             updated_at: 3,
         };
-        assert!(restore_version_in_pool(&pool, &safety, &missing)
+        assert!(restore_version_in_pool(&pool, Some(&safety), &missing)
             .await
             .is_err());
         let snapshot_count = sqlx::query_scalar::<_, i64>(

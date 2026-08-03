@@ -20,7 +20,8 @@ export interface WorkspaceRepository {
   deleteFolder(id: string): Promise<void>;
   createVersion(version: PromptVersion): Promise<PromptVersion>;
   renameVersion(id: string, label: string): Promise<void>;
-  restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void>;
+  /** Restore a version, optionally recording a user-requested pre-restore snapshot. */
+  restoreVersion(safetySnapshot: PromptVersion | null, restoredPrompt: PromptDocument): Promise<void>;
   deleteVersion(id: string): Promise<void>;
   replaceWorkspace(workspace: WorkspaceState): Promise<void>;
 }

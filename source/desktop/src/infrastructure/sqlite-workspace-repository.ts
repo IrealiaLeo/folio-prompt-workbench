@@ -123,9 +123,9 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
     await invoke("rename_version_atomic", { versionId: id, label });
   }
 
-  async restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void> {
+  async restoreVersion(safetySnapshot: PromptVersion | null, restoredPrompt: PromptDocument): Promise<void> {
     await invoke("restore_version_atomic", {
-      safetySnapshot: this.toVersionWrite(safetySnapshot),
+      safetySnapshot: safetySnapshot ? this.toVersionWrite(safetySnapshot) : null,
       restoredPrompt: {
         id: restoredPrompt.id,
         title: restoredPrompt.title,
@@ -247,7 +247,6 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
     return {
       collapseAfterCopy: values.get("collapseAfterCopy") !== "false",
       retainDraftOnClose: values.get("retainDraftOnClose") !== "false",
-      defaultEntry: values.get("defaultEntry") === "library" ? "library" : "draft",
       shortcut: values.get("shortcut") || "CommandOrControl+Shift+Space",
     };
   }

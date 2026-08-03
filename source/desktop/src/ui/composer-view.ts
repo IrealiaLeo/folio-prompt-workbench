@@ -12,7 +12,8 @@ import {
 } from "../domain/markdown";
 import { DraftClearUndo, executeClearDraft, isClearUndoShortcut } from "../domain/draft-clear";
 import { decideDraftAfterCollapse, destinationForOpen, saveDraftForCollapse } from "../domain/settings";
-import { createManualVersionLabel, HISTORY_ACTION_ORDER, historyDisplayTitle, restoreSafetyLabel } from "../domain/history";
+import { createManualVersionLabel, HISTORY_ACTION_ORDER, historyDisplayTitle } from "../domain/history";
+import { uniqueFolderName, validateFolderName } from "../domain/folder-name";
 import { makeId } from "../domain/seed";
 import { buildLibraryListModel, libraryPromptInsertion, orderFoldersForLibrary } from "../domain/library";
 import type { WorkspaceRepository } from "../infrastructure/workspace-repository";
@@ -46,7 +47,7 @@ type SaveStatus = "saved" | "saving" | "failed";
 export class ComposerView {
   private workspace: WorkspaceState | null = null;
   private mode: ComposerMode = "quick";
-  private pinned = true;
+  private pinned = false;
   private saveTimer: number | undefined;
   private readonly saveQueue = new SerializedSaveQueue();
   private readonly versionQueue = new SerializedSaveQueue();
@@ -96,15 +97,15 @@ export class ComposerView {
   private settingsForm!: HTMLFormElement;
   private folderFormDialog!: HTMLDialogElement;
   private folderForm!: HTMLFormElement;
-  private folderFormName!: HTMLInputElement;
-  private folderFormSubmit!: HTMLButtonElement;
-  private folderFormCancelEdit!: HTMLButtonElement;
   private folderManagementList!: HTMLElement;
   private folderFormAssignToPrompt = false;
   private editingFolderId: string | null = null;
+  private creatingFolder = false;
   private folderDeleteDialog!: HTMLDialogElement;
   private folderDeleteName!: HTMLElement;
   private pendingFolderDeleteId: string | null = null;
+  private restoreConfirmDialog!: HTMLDialogElement;
+  private pendingRestoreVersionId: string | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -163,7 +164,7 @@ export class ComposerView {
             <button class="icon-button" data-action="settings" type="button" aria-label="打开设置" title="设置">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.74v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
-            <button class="icon-button is-active" data-action="pin" type="button" aria-pressed="true" aria-label="当前窗口保持置顶，点击取消" title="取消置顶">
+            <button class="icon-button" data-action="pin" type="button" aria-pressed="false" aria-label="当前窗口失焦后收起，点击保持置顶" title="保持置顶">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 6 0-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v7"/></svg>
             </button>
             <button class="icon-button" data-action="collapse" type="button" aria-label="收起为悬浮球" title="收起">
@@ -182,8 +183,9 @@ export class ComposerView {
               <small data-outline-count>0</small>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 5 5-5 5"/></svg>
             </button>
-            <div class="outline-content">
-              <nav class="outline-list"></nav>
+             <div class="outline-content">
+               <div class="outline-heading" aria-hidden="true">大纲</div>
+               <nav class="outline-list"></nav>
             </div>
           </aside>
 
@@ -199,7 +201,8 @@ export class ComposerView {
 
             <div class="paper">
               <div class="section-context"><span></span><strong>开始写作</strong></div>
-              <div class="prompt-editor"></div>
+               <div class="prompt-editor"></div>
+               <p class="editor-empty-hint" data-editor-empty-hint>使用 ## 创建章节，按 Ctrl/⌘ + K 插入 Prompt。</p>
               <button class="selection-action" type="button" hidden>保存选中内容</button>
             </div>
           </div>
@@ -244,10 +247,10 @@ export class ComposerView {
         <header class="dialog-search library-dialog-search">
           <span aria-hidden="true">⌕</span>
           <input class="library-search" type="search" placeholder="搜索标题或内容…" />
-          <button class="secondary-button library-manage-folder" data-action="new-folder" type="button" aria-label="管理文件夹" title="管理文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>管理</span></button>
-        </header>
-        <div class="library-list"></div>
-      </dialog>
+         </header>
+         <div class="library-list"></div>
+         <button class="secondary-button library-manage-folder" data-action="new-folder" type="button" aria-label="管理文件夹" title="管理文件夹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><span>管理</span></button>
+       </dialog>
 
       <dialog class="folio-dialog form-dialog library-form-dialog">
         <form method="dialog">
@@ -264,7 +267,6 @@ export class ComposerView {
           <header class="dialog-title"><div><small>SETTINGS</small><h2>设置</h2></div><button type="button" class="icon-button" data-close-settings aria-label="关闭">×</button></header>
           <label class="setting-check"><input name="collapse-after-copy" type="checkbox" /><span>复制后自动收起</span></label>
           <label class="setting-check"><input name="retain-draft" type="checkbox" /><span>收起后保留当前内容</span></label>
-          <label><span>默认打开入口</span><select name="default-entry"><option value="draft">编辑页</option><option value="library">Prompt 库</option></select></label>
           <footer><button type="button" class="secondary-button" data-close-settings>取消</button><button type="submit" class="primary-button">保存设置</button></footer>
         </form>
       </dialog>
@@ -278,10 +280,15 @@ export class ComposerView {
       <dialog class="folio-dialog form-dialog folder-form-dialog">
         <form method="dialog">
           <header class="dialog-title"><div><small>FOLDER</small><h2>文件夹管理</h2></div><button type="button" class="icon-button" data-close-folder-form aria-label="关闭">×</button></header>
-          <label><span data-folder-form-label>新建文件夹</span><div class="folder-create-row"><input name="folder-name" required maxlength="60" placeholder="例如：需求分析" /><button type="button" class="secondary-button folder-cancel-edit" hidden>取消修改</button><button type="submit" class="primary-button folder-submit">创建</button></div></label>
-          <section class="folder-management-section" aria-label="已有文件夹"><h3>已有文件夹</h3><div class="folder-management-list" data-folder-management-list></div></section>
+          <section class="folder-management-section" aria-label="已有文件夹"><header class="folder-management-heading"><h3>已有文件夹</h3><button type="button" class="icon-button folder-add-button" data-action="new-folder-inline" aria-label="新建文件夹" title="新建文件夹">+</button></header><div class="folder-management-list" data-folder-management-list></div></section>
           <footer><button type="button" class="secondary-button" data-close-folder-form>完成</button></footer>
         </form>
+      </dialog>
+
+      <dialog class="folio-dialog restore-confirm-dialog" aria-labelledby="restore-confirm-title">
+        <header class="dialog-title"><div><small>RESTORE DRAFT</small><h2 id="restore-confirm-title">是否保存当前草稿板内容？</h2></div><button type="button" class="icon-button" data-close-restore-confirm aria-label="取消恢复">×</button></header>
+        <p>当前草稿板中还有内容。选择“保存”会先按历史规则保存当前草稿，再恢复所选版本。</p>
+        <footer><button type="button" class="secondary-button" data-action="restore-cancel">取消</button><button type="button" class="secondary-button" data-action="restore-discard">不保存</button><button type="button" class="primary-button" data-action="restore-save">保存</button></footer>
       </dialog>
 
       <dialog class="folio-dialog folder-delete-dialog" aria-labelledby="folder-delete-title">
@@ -350,12 +357,10 @@ export class ComposerView {
     this.settingsForm = queryRequired<HTMLFormElement>(".settings-dialog form", this.root);
     this.folderFormDialog = queryRequired<HTMLDialogElement>(".folder-form-dialog", this.root);
     this.folderForm = queryRequired<HTMLFormElement>(".folder-form-dialog form", this.root);
-    this.folderFormName = queryRequired<HTMLInputElement>('input[name="folder-name"]', this.folderForm);
-    this.folderFormSubmit = queryRequired<HTMLButtonElement>(".folder-submit", this.folderForm);
-    this.folderFormCancelEdit = queryRequired<HTMLButtonElement>(".folder-cancel-edit", this.folderForm);
     this.folderManagementList = queryRequired<HTMLElement>("[data-folder-management-list]", this.folderForm);
     this.folderDeleteDialog = queryRequired<HTMLDialogElement>(".folder-delete-dialog", this.root);
     this.folderDeleteName = queryRequired<HTMLElement>("[data-folder-delete-name]", this.folderDeleteDialog);
+    this.restoreConfirmDialog = queryRequired<HTMLDialogElement>(".restore-confirm-dialog", this.root);
   }
 
   private bindEvents(): void {
@@ -407,6 +412,8 @@ export class ComposerView {
     this.versionsDialog.addEventListener("close", () => this.editor.focus());
     this.historyPreviewDialog.addEventListener("click", (event) => this.closeOnBackdrop(event, this.historyPreviewDialog));
     this.historyPreviewDialog.addEventListener("close", () => { this.previewVersionId = null; });
+    this.restoreConfirmDialog.addEventListener("click", (event) => this.closeOnBackdrop(event, this.restoreConfirmDialog));
+    this.restoreConfirmDialog.addEventListener("close", () => { this.pendingRestoreVersionId = null; });
     this.libraryForm.addEventListener("submit", (event) => {
       event.preventDefault();
       void this.saveLibraryFromForm();
@@ -428,17 +435,16 @@ export class ComposerView {
     this.folderFormDialog.addEventListener("close", () => this.resetFolderEditor());
     this.folderDeleteDialog.addEventListener("click", (event) => this.closeOnBackdrop(event, this.folderDeleteDialog));
     this.folderDeleteDialog.addEventListener("close", () => { this.pendingFolderDeleteId = null; });
-    this.folderForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      void this.saveFolderFromForm();
-    });
+    this.folderForm.addEventListener("submit", (event) => event.preventDefault());
     for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-close-folder-form]")) {
       button.addEventListener("click", () => this.folderFormDialog.close());
     }
     for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-close-folder-delete]")) {
       button.addEventListener("click", () => this.folderDeleteDialog.close());
     }
-    this.folderFormCancelEdit.addEventListener("click", () => this.resetFolderEditor());
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-close-restore-confirm]")) {
+      button.addEventListener("click", () => this.restoreConfirmDialog.close());
+    }
     for (const closeButton of this.root.querySelectorAll<HTMLButtonElement>("[data-close]")) {
       closeButton.addEventListener("click", () => {
         const dialog = closeButton.closest<HTMLDialogElement>("dialog");
@@ -629,6 +635,7 @@ export class ComposerView {
   private renderDocumentMeta(): void {
     const content = this.editor.getValue();
     const sections = extractSections(content);
+    this.root.classList.toggle("is-editor-empty", content.length === 0);
     this.characterCount.textContent = String(content.length);
     this.sectionCount.textContent = String(sections.length);
     this.updateCurrentSection();
@@ -662,9 +669,14 @@ export class ComposerView {
       void this.undoClear();
       return true;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    if (
+      this.entryMode === "draft"
+      && (this.mode === "quick" || this.mode === "full")
+      && (event.ctrlKey || event.metaKey)
+      && event.key.toLowerCase() === "k"
+    ) {
       event.preventDefault();
-      this.openLibrary(destinationForOpen(this.requireWorkspace().settings, "shortcut"));
+      this.openLibrary(destinationForOpen("shortcut"));
       return true;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -700,13 +712,25 @@ export class ComposerView {
         await this.openHistory();
         break;
       case "library":
-        this.openLibrary(destinationForOpen(this.requireWorkspace().settings, "insert-button"));
+        this.openLibrary(destinationForOpen("insert-button"));
         break;
       case "new-folder":
         this.openFolderForm(false);
         break;
       case "new-folder-form":
         this.openFolderForm(true);
+        break;
+      case "new-folder-inline":
+        this.startNewFolder();
+        break;
+      case "restore-cancel":
+        this.restoreConfirmDialog.close();
+        break;
+      case "restore-save":
+        await this.confirmRestore(true);
+        break;
+      case "restore-discard":
+        await this.confirmRestore(false);
         break;
       case "settings":
         this.openSettings();
@@ -967,7 +991,7 @@ export class ComposerView {
       restore.type = "button";
       restore.textContent = "恢复";
       restore.addEventListener("click", () => {
-        void this.restoreVersion(version);
+        this.requestRestoreVersion(version);
       });
       const actions = createElement("div", "version-actions");
       const remove = createElement("button", "icon-button version-delete");
@@ -997,7 +1021,7 @@ export class ComposerView {
     const version = this.requireWorkspace().versions.find((item) => item.id === this.previewVersionId);
     if (!version) return;
     this.historyPreviewDialog.close();
-    await this.restoreVersion(version);
+    this.requestRestoreVersion(version);
   }
 
   private async deleteVersion(version: PromptVersion): Promise<void> {
@@ -1018,21 +1042,30 @@ export class ComposerView {
     }
   }
 
-  private async restoreVersion(version: PromptVersion): Promise<void> {
+  private requestRestoreVersion(version: PromptVersion): void {
+    if (this.entryMode !== "draft") return;
+    const current = { title: this.title.value, content: this.editor.getValue() };
+    if (!current.title.trim() && !current.content.trim()) {
+      void this.performRestoreVersion(version, false);
+      return;
+    }
+    this.pendingRestoreVersionId = version.id;
+    this.restoreConfirmDialog.showModal();
+  }
+
+  private async confirmRestore(saveCurrent: boolean): Promise<void> {
+    const version = this.requireWorkspace().versions.find((item) => item.id === this.pendingRestoreVersionId);
+    this.restoreConfirmDialog.close();
+    if (version) await this.performRestoreVersion(version, saveCurrent);
+  }
+
+  private async performRestoreVersion(version: PromptVersion, saveCurrent: boolean): Promise<void> {
     if (this.entryMode !== "draft") return;
     this.markDestructiveOperation();
     window.clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
     await this.saveQueue.wait();
     const workspace = this.requireWorkspace();
-    const safetySnapshot: PromptVersion = {
-      id: makeId("version"),
-      promptId: workspace.prompt.id,
-      label: restoreSafetyLabel({ title: workspace.prompt.title }),
-      title: workspace.prompt.title,
-      content: workspace.prompt.content,
-      createdAt: new Date().toISOString(),
-    };
     const restoredPrompt = {
       ...workspace.prompt,
       title: version.title,
@@ -1040,9 +1073,26 @@ export class ComposerView {
       updatedAt: new Date().toISOString(),
     };
     try {
-      await this.repository.restoreVersion(safetySnapshot, restoredPrompt);
+      let savedSnapshot: PromptVersion | null = null;
+      if (saveCurrent) {
+        const timestamp = new Date().toISOString();
+        savedSnapshot = {
+          id: makeId("version"),
+          promptId: workspace.prompt.id,
+          label: createManualVersionLabel(new Date(timestamp), this.title.value, workspace.versions),
+          title: this.title.value,
+          content: this.editor.getValue(),
+          createdAt: timestamp,
+        };
+      }
+      await this.versionQueue.enqueue(async () => {
+        // Keep the optional safety snapshot and restore in the repository's
+        // native transaction so a failed restore cannot leave a half-saved
+        // history entry behind.
+        await this.repository.restoreVersion(savedSnapshot, restoredPrompt);
+      });
       workspace.prompt = restoredPrompt;
-      workspace.versions.unshift(safetySnapshot);
+      if (savedSnapshot) workspace.versions.unshift(savedSnapshot);
       this.title.value = version.title;
       this.editor.setValue(version.content);
       this.insertionHighlight = null;
@@ -1053,7 +1103,7 @@ export class ComposerView {
       this.setSaveStatus("saved");
       this.toast("已恢复版本");
     } catch {
-      this.toast("版本恢复失败。", "error");
+      this.toast(saveCurrent ? "当前草稿保存或版本恢复失败" : "版本恢复失败。", "error");
     }
   }
 
@@ -1068,22 +1118,27 @@ export class ComposerView {
     this.resetFolderEditor();
     this.renderFolderManagement();
     this.folderFormDialog.showModal();
-    this.folderFormName.focus();
+    if (assignToPrompt) this.startNewFolder();
   }
 
-  private async saveFolderFromForm(): Promise<void> {
-    const name = this.folderFormName.value.trim();
-    if (!name) return;
+  private startNewFolder(): void {
+    if (this.editingFolderId || this.creatingFolder) return;
+    this.creatingFolder = true;
+    this.renderFolderManagement();
+    this.focusFolderEditor("new", false);
+  }
+
+  private async saveFolderInline(folderId: string | null, rawName: string): Promise<void> {
     const workspace = this.requireWorkspace();
-    const duplicate = workspace.folders.find((folder) => folder.name === name && folder.id !== this.editingFolderId);
-    if (duplicate) {
-      this.toast("已存在同名文件夹。", "error");
+    const validation = validateFolderName(rawName);
+    if (!validation.valid) {
+      this.toast(validation.reason === "too-long" ? "文件夹名称最多 12 个字符" : "文件夹名称不能包含换行、控制字符或表情符号", "error");
       return;
     }
+    const existing = folderId ? workspace.folders.find((folder) => folder.id === folderId) : undefined;
+    if (folderId && (!existing || existing.id === "folder-inbox")) return;
+    const name = uniqueFolderName(validation.name, workspace.folders, folderId);
     const now = new Date().toISOString();
-    const existing = this.editingFolderId
-      ? workspace.folders.find((folder) => folder.id === this.editingFolderId)
-      : undefined;
     const folder: PromptFolder = existing
       ? { ...existing, name, updatedAt: now }
       : { id: makeId("folder"), name, createdAt: now, updatedAt: now };
@@ -1095,9 +1150,9 @@ export class ComposerView {
       this.renderLibraryFilters();
       this.libraryFolder.value = !existing && this.folderFormAssignToPrompt ? folder.id : selectedFolderId;
       this.renderLibrary();
-      this.renderFolderManagement();
       const wasEditing = Boolean(existing);
       this.resetFolderEditor();
+      this.renderFolderManagement();
       if (!wasEditing && this.folderFormAssignToPrompt) this.folderFormDialog.close();
       this.toast(wasEditing ? "文件夹已重命名" : "文件夹已创建");
     } catch { this.toast(existing ? "文件夹重命名失败。" : "文件夹创建失败。", "error"); }
@@ -1105,22 +1160,29 @@ export class ComposerView {
 
   private resetFolderEditor(): void {
     this.editingFolderId = null;
-    this.folderForm.reset();
-    queryRequired<HTMLElement>("[data-folder-form-label]", this.folderForm).textContent = "新建文件夹";
-    this.folderFormSubmit.textContent = "创建";
-    this.folderFormCancelEdit.hidden = true;
+    this.creatingFolder = false;
   }
 
   private startFolderRename(folderId: string): void {
     const folder = this.requireWorkspace().folders.find((item) => item.id === folderId);
-    if (!folder) return;
+    if (!folder || folder.id === "folder-inbox" || this.creatingFolder) return;
     this.editingFolderId = folder.id;
-    this.folderFormName.value = folder.name;
-    queryRequired<HTMLElement>("[data-folder-form-label]", this.folderForm).textContent = "重命名文件夹";
-    this.folderFormSubmit.textContent = "保存";
-    this.folderFormCancelEdit.hidden = false;
-    this.folderFormName.focus();
-    this.folderFormName.select();
+    this.renderFolderManagement();
+    this.focusFolderEditor(folder.id, true);
+  }
+
+  private cancelFolderEdit(): void {
+    this.resetFolderEditor();
+    this.renderFolderManagement();
+  }
+
+  private focusFolderEditor(folderId: string, select: boolean): void {
+    window.requestAnimationFrame(() => {
+      const input = this.folderManagementList.querySelector<HTMLInputElement>(`input[data-folder-edit-id="${CSS.escape(folderId)}"]`);
+      if (!input) return;
+      input.focus();
+      if (select) input.select();
+    });
   }
 
   private requestFolderDelete(folderId: string): void {
@@ -1159,37 +1221,87 @@ export class ComposerView {
   }
 
   private renderFolderManagement(): void {
+    this.renderFolderManagementInline();
+  }
+
+  private renderFolderManagementInline(): void {
     const workspace = this.requireWorkspace();
     this.folderManagementList.replaceChildren();
+    if (this.creatingFolder) {
+      this.folderManagementList.append(this.createFolderManagementRow(null, "", 0));
+    }
     for (const folder of workspace.folders) {
-      const row = createElement("div", "folder-management-row");
       const count = workspace.libraryPrompts.filter((prompt) => prompt.folderId === folder.id).length;
-      const meta = createElement("div", "folder-management-meta");
-      const name = createElement("strong");
-      name.textContent = folder.name;
-      const total = createElement("small");
-      total.textContent = `${count} 个 Prompt`;
-      meta.append(name, total);
-      const actions = createElement("div", "folder-management-actions");
+      this.folderManagementList.append(this.createFolderManagementRow(folder.id, folder.name, count));
+    }
+  }
+
+  private createFolderManagementRow(folderId: string | null, currentName: string, count: number): HTMLElement {
+    const workspace = this.requireWorkspace();
+    const editing = folderId === null ? this.creatingFolder : this.editingFolderId === folderId;
+    const row = createElement("div", "folder-management-row");
+    const meta = createElement("div", "folder-management-meta");
+    const name = editing ? createElement("input") : createElement("strong");
+    if (editing) {
+      const input = name as HTMLInputElement;
+      input.type = "text";
+      input.value = currentName;
+      input.maxLength = 12;
+      input.placeholder = "未命名";
+      input.dataset.folderEditId = folderId ?? "new";
+      input.setAttribute("aria-label", folderId ? `编辑 ${currentName}` : "新建文件夹名称");
+    } else {
+      name.textContent = currentName;
+    }
+    const total = createElement("small");
+    total.textContent = `${count} 个 Prompt`;
+    meta.append(name, total);
+    const actions = createElement("div", "folder-management-actions");
+    if (editing) {
+      const input = name as HTMLInputElement;
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void this.saveFolderInline(folderId, input.value);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          this.cancelFolderEdit();
+        }
+      });
+      const save = createElement("button", "icon-button");
+      save.type = "button";
+      save.setAttribute("aria-label", "完成编辑");
+      save.title = "完成编辑";
+      save.innerHTML = "<span aria-hidden=\"true\">✓</span>";
+      save.addEventListener("click", () => { void this.saveFolderInline(folderId, input.value); });
+      actions.append(save);
+      const cancel = createElement("button", "icon-button");
+      cancel.type = "button";
+      cancel.setAttribute("aria-label", "取消编辑");
+      cancel.title = "取消编辑";
+      cancel.innerHTML = "<span aria-hidden=\"true\">×</span>";
+      cancel.addEventListener("click", () => this.cancelFolderEdit());
+      actions.append(cancel);
+    } else if (folderId && folderId !== "folder-inbox") {
+      const folder = workspace.folders.find((item) => item.id === folderId);
+      if (!folder) return row;
       const rename = createElement("button", "icon-button");
       rename.type = "button";
       rename.setAttribute("aria-label", `重命名 ${folder.name}`);
       rename.title = "重命名";
-      rename.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.7 3.7 3.7-.7L18.6 7.9a2.1 2.1 0 0 0-3-3z"/><path d="m14.5 6.5 3 3"/></svg>`;
+      rename.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.7 3.7 3.7-.7L18.6 7.9a2.1 2.1 0 0 1-3-3z"/><path d="m14.5 6.5 3 3"/></svg>`;
       rename.addEventListener("click", () => this.startFolderRename(folder.id));
       actions.append(rename);
-      if (folder.id !== "folder-inbox") {
-        const remove = createElement("button", "icon-button danger-icon");
-        remove.type = "button";
-        remove.setAttribute("aria-label", `删除 ${folder.name}`);
-        remove.title = "删除";
-        remove.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
-        remove.addEventListener("click", () => this.requestFolderDelete(folder.id));
-        actions.append(remove);
-      }
-      row.append(meta, actions);
-      this.folderManagementList.append(row);
+      const remove = createElement("button", "icon-button danger-icon");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `删除 ${folder.name}`);
+      remove.title = "删除";
+      remove.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7h12l-1 13H7L6 7M9 7V4h6v3"/></svg>`;
+      remove.addEventListener("click", () => this.requestFolderDelete(folder.id));
+      actions.append(remove);
     }
+    row.append(meta, actions);
+    return row;
   }
 
   private openLibrary(surface: Extract<CopySurface, "full-library" | "compact-insert">): void {
@@ -1378,7 +1490,6 @@ export class ComposerView {
     const settings = this.requireWorkspace().settings;
     queryRequired<HTMLInputElement>('input[name="collapse-after-copy"]', this.settingsForm).checked = settings.collapseAfterCopy;
     queryRequired<HTMLInputElement>('input[name="retain-draft"]', this.settingsForm).checked = settings.retainDraftOnClose;
-    queryRequired<HTMLSelectElement>('select[name="default-entry"]', this.settingsForm).value = settings.defaultEntry;
     this.settingsDialog.showModal();
   }
 
@@ -1388,7 +1499,6 @@ export class ComposerView {
       ...workspace.settings,
       collapseAfterCopy: queryRequired<HTMLInputElement>('input[name="collapse-after-copy"]', this.settingsForm).checked,
       retainDraftOnClose: queryRequired<HTMLInputElement>('input[name="retain-draft"]', this.settingsForm).checked,
-      defaultEntry: queryRequired<HTMLSelectElement>('select[name="default-entry"]', this.settingsForm).value as "draft" | "library",
     };
     try {
       await this.repository.replaceWorkspace({ ...workspace, settings });
@@ -1442,12 +1552,16 @@ export class ComposerView {
 
   private applyDefaultOpenEntry(): void {
     if (!this.ready) return;
-    const destination = destinationForOpen(this.requireWorkspace().settings, "default");
-    if (destination === "full-library") {
-      if (!this.libraryDialog.open) {
-        this.openLibrary(destination);
-      }
-      return;
+    // Orb/global reopen always returns to the draft board. Reset the webview
+    // presentation as well as the native window so a minimized full window
+    // cannot reopen with its expanded outline/layout still mounted.
+    if (this.mode !== "quick") {
+      this.mode = "quick";
+      this.outlineExpanded = false;
+      document.body.dataset.composerMode = "quick";
+      this.modeButton.title = "全屏";
+      this.modeButton.setAttribute("aria-label", "全屏");
+      this.updateOutlinePresentation();
     }
     if (this.libraryDialog.open) this.libraryDialog.close();
     this.editor.focus();
