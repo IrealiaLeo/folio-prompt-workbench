@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Folio",
-  "version": "0.1.0-alpha.3",
-  "identifier": "app.folio.prompt",
+  "productName": "Folio V3 Preview",
+  "version": "0.1.0-alpha.3.v3.1",
+  "identifier": "app.folio.prompt.v3preview",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "orb",
-        "title": "Folio",
+        "title": "Folio V3 Preview",
         "url": "index.html",
         "width": 56,
         "height": 56,
@@ -36,7 +36,7 @@
       },
       {
         "label": "composer",
-        "title": "Folio Prompt Composer",
+        "title": "Folio V3 Preview Prompt Composer",
         "url": "index.html",
         "width": 560,
         "height": 720,

@@ -2,6 +2,18 @@
 
 本文件记录 `desktop/` 正式工程的实际变化。产品反馈和“为什么改”记录在根目录 `product/REQUIREMENT_ITERATIONS.md`。
 
+## 0.1.0-alpha.3.v3.1 — 2026-08-03
+
+### Fixed
+
+- Windows V3 开发包改用 `Folio V3 Preview` / `app.folio.prompt.v3preview`，避免与 alpha.9 的分叉 migration 2 共用 `folio.db` 后无法创建 `library_prompts`。
+- 启动失败页可显示 Tauri 返回的字符串或已知对象错误，不再把数据库诊断统一折叠为“发生未知错误”。
+
+### Data boundary
+
+- 不修改、删除或伪造旧 `app.folio.prompt` 数据库及其 `_sqlx_migrations`；V3 Preview 使用独立数据和日志目录。
+- 本次隔离不是 alpha.9 到 V3 的正式数据迁移，正式升级仍需另行设计备份、转换与回滚。
+
 ## V3 清单实施 — 2026-08-03
 
 ### Changed

@@ -52,3 +52,10 @@ cargo check --manifest-path src-tauri/Cargo.toml
 - 不启动 `KNOWN_ISSUES.md` 中暂停的设置/折叠握手重设计。
 - 不新增云同步、账号、AI 改写、多级文件夹、流程树或主题系统。
 - 导入/导出入口继续隐藏；底层安全备份命令为恢复流程保留，但不接受标签和旧复用内容字段。
+
+## Windows 启动故障续作（2026-08-03）
+
+- `app.folio.prompt` 下的 alpha.9 数据库使用另一条 migration 2 历史；V3 复用同一标识时无法建立 `library_prompts`，工作区初始化报 `no such table: library_prompts`。
+- 不删除旧数据库、不改写 `_sqlx_migrations`。当前 V3 开发安装包改为 `Folio V3 Preview` / `app.folio.prompt.v3preview`，使用独立 SQLite、日志、单实例与安装目录。
+- 前端 fatal error 现在识别 Tauri 的字符串和已知对象字段，避免将可诊断数据库错误折叠成“发生未知错误”。
+- 该隔离只解决安全开发和验收，不等于完成 alpha.9 到 V3 的正式数据迁移；正式升级前仍需设计显式备份、转换和回滚。

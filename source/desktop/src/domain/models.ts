@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.1.0-alpha.3";
+export const APP_VERSION = "0.1.0-alpha.3.v3.1";
 export const SCHEMA_VERSION = 7;
 
 export type ComposerMode = "quick" | "full";

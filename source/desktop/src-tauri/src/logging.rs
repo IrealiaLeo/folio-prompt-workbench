@@ -5,20 +5,20 @@ use tauri::{plugin::TauriPlugin, Wry};
 use tauri_plugin_log::{Target, TargetKind};
 
 const LOG_FILE_NAME: &str = "Folio.log";
+const APP_IDENTIFIER: &str = "app.folio.prompt.v3preview";
 
 pub fn default_log_directory() -> PathBuf {
     if let Some(override_path) = std::env::var_os("FOLIO_LOG_DIR") {
         return PathBuf::from(override_path);
     }
 
-    let identifier = "app.folio.prompt";
     #[cfg(target_os = "windows")]
     {
         return std::env::var_os("LOCALAPPDATA")
             .or_else(|| std::env::var_os("USERPROFILE"))
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
-            .join(identifier)
+            .join(APP_IDENTIFIER)
             .join("logs");
     }
     #[cfg(target_os = "macos")]
@@ -28,7 +28,7 @@ pub fn default_log_directory() -> PathBuf {
             .unwrap_or_else(std::env::temp_dir)
             .join("Library")
             .join("Logs")
-            .join(identifier);
+            .join(APP_IDENTIFIER);
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
@@ -38,7 +38,7 @@ pub fn default_log_directory() -> PathBuf {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
             })
             .unwrap_or_else(std::env::temp_dir)
-            .join(identifier)
+            .join(APP_IDENTIFIER)
             .join("logs");
     }
 }

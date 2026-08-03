@@ -2,6 +2,7 @@ import "./styles.css";
 import { createWorkspaceRepository } from "./infrastructure/repository-factory";
 import { createPlatformAdapter } from "./platform/platform-factory";
 import { ComposerView } from "./ui/composer-view";
+import { formatFatalErrorMessage } from "./ui/error-message";
 import { OrbView } from "./ui/orb-view";
 
 function renderFatalError(root: HTMLElement, error: unknown): void {
@@ -16,7 +17,7 @@ function renderFatalError(root: HTMLElement, error: unknown): void {
   const message = root.querySelector("p");
   const reload = root.querySelector("button");
   if (message) {
-    message.textContent = error instanceof Error ? error.message : "发生未知错误。";
+    message.textContent = formatFatalErrorMessage(error);
   }
   reload?.addEventListener("click", () => window.location.reload());
 }
