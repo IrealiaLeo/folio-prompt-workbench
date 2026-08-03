@@ -59,3 +59,36 @@ cargo check --manifest-path src-tauri/Cargo.toml
 - 不删除旧数据库、不改写 `_sqlx_migrations`。当前 V3 开发安装包改为 `Folio V3 Preview` / `app.folio.prompt.v3preview`，使用独立 SQLite、日志、单实例与安装目录。
 - 前端 fatal error 现在识别 Tauri 的字符串和已知对象字段，避免将可诊断数据库错误折叠成“发生未知错误”。
 - 该隔离只解决安全开发和验收，不等于完成 alpha.9 到 V3 的正式数据迁移；正式升级前仍需设计显式备份、转换和回滚。
+
+## 用户反馈迭代续作 v0.3.2（2026-08-03）
+
+对应分支：`codex/v3-20260803`
+对应提交：`18b99ae`
+当前版本：`0.1.0-alpha.3.v3.2`
+
+本节是给 Windows 验收和 macOS 开发协作使用的共享交接记录。业务行为、领域模型、组件和样式继续保持一套跨平台源码；Windows 安装包与原生窗口结果不能替代 macOS 验收。
+
+### 本轮已实施
+
+| 反馈项 | 共享源码实现 | Mac 协作关注点 |
+|---|---|---|
+| 默认入口与快捷键 | 移除设置中的“默认打开入口”；默认打开草稿板；`Ctrl/⌘+K` 仅在快速窗或全屏编辑模式打开 Prompt 库 | 验证 macOS Command 键组合和从悬浮球重新打开时仍回到草稿板 |
+| 空草稿光标 | CodeMirror 空状态改为单行 placeholder，说明文字移到独立 hint，避免多行 placeholder 撑大光标 | 在 macOS WebView 中分别检查首次空白、清空、撤销和重开 |
+| 历史恢复 | 草稿板为空时直接恢复且不生成空白快照；非空时提供“取消 / 保存 / 不保存”；保存与恢复通过 Repository 原子事务完成 | 检查对话框按钮、Command 键、原子失败后的安全状态 |
+| 文件夹管理 | Prompt 库右下角固定入口；已有文件夹右侧 `+`；名称原地编辑，Enter/`✓` 保存、Esc/`×` 取消；最多 12 个字符、空名自动命名、重复名使用全角数字后缀 | 验证 macOS 输入法组合文本、焦点落点和对话框滚动布局 |
+| 全屏窗口 | 全屏默认不置顶；显式 pin 才保持置顶；左侧增加“大纲”标题 | 必须在 macOS 单独验证窗口层级、Spaces/桌面切换和标题布局 |
+| 最小化恢复 | 原生重新打开时同步重置 `expanded=false` 和前端 quick 模式，避免全屏布局残留到悬浮窗 | 验证最小化 → 点击悬浮球 → 快速窗的文档、光标和滚动位置 |
+| 数据边界 | 继续使用 `app.folio.prompt.v3preview` 独立身份；不触碰 alpha.9 的 `app.folio.prompt` 数据 | 不把该隔离误当作正式迁移；Mac 端需确认自己的应用数据目录和升级策略 |
+
+### 平台边界与验证
+
+- 共享验证：TypeScript 15 个测试文件、96/96；Vite 生产构建通过；Rust `fmt`、`check` 和 20/20 单元测试通过。
+- Windows：NSIS x64 安装包已生成，制品和 SHA-256 位于仓库外 `release/`；Windows 原生冒烟曾被桌面上已有同标识 Folio 单实例拦截，需退出旧 V3 Preview 后再做人工安装体验。
+- macOS：本轮未执行真机窗口、快捷键、签名、公证或数据升级验证；这些项目由 macOS 同事在目标机器留下独立证据。
+
+### 给 macOS 同事的接手步骤
+
+1. 检出 `codex/v3-20260803`，阅读本文件与 `source/desktop/README.md`、`source/desktop/AGENTS.md`。
+2. 在 `source/desktop` 执行依赖安装、TypeScript 测试和前端构建；Rust 命令使用 `--manifest-path src-tauri/Cargo.toml`。
+3. 重点验收上表中“Mac 协作关注点”，尤其是 `prepare_quick_window` / `prepare_expanded_window` 的窗口层级和最小化恢复。
+4. 将 macOS 结果追加到本文件或新建带日期的交接记录，不要把 Windows 结果标记为 macOS 通过。
