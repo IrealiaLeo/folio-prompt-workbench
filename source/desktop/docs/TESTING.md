@@ -15,7 +15,7 @@
 
 ### 当前基线
 
-`0.1.0-alpha.3` 保持 3 个测试文件、11 个领域/仓库用例，并通过真实 Chromium 回归 Markdown 编辑、大纲、选区沉淀、原位复用和悬浮球手势。SQLite 与完整原生窗口矩阵仍属于集成测试缺口。
+V3 当前有 12 个 Vitest 测试文件、86 个 TypeScript 用例，以及 20 个 Rust library 用例。真实 Chromium 回归覆盖 Markdown 编辑、大纲、Prompt 卡片原位复用、拖拽归类、文件夹管理、Logo data URI 和悬浮球透明/无阴影样式。SQLite 与完整原生窗口矩阵仍属于目标平台集成测试缺口。
 
 ### 领域单元测试
 
@@ -53,7 +53,7 @@ pnpm run test:run
 pnpm run build
 ```
 
-2026-07-26 当前基线：`pnpm run test:run` 为 11/11 PASS，`pnpm run build` PASS，`cargo check` PASS。
+2026-08-03 当前开发基线：`pnpm run test:run` 为 12 文件、86/86 PASS，`pnpm run build` PASS，`cargo fmt --check` PASS，`cargo test --lib` 为 20/20 PASS，`cargo check` PASS。具体命令与未验证边界见 `docs/internal/V3_IMPLEMENTATION_NOTE-v0.2.md`。
 
 ## 3. 原生静态检查
 

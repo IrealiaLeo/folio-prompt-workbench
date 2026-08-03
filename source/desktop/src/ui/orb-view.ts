@@ -1,6 +1,6 @@
 import type { PlatformAdapter } from "../platform/platform-adapter";
 import { queryRequired } from "./dom";
-import brandIconUrl from "../assets/folio-f-logo.png?url";
+import brandIconUrl from "../../src-tauri/icons/app-icon.svg?url";
 
 export class OrbView {
   constructor(

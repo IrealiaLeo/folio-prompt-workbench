@@ -11,17 +11,23 @@ export interface LibraryListModel {
   ungroupedPrompts: LibraryPrompt[];
 }
 
+/** Keeps the system inbox at the bottom while preserving user-folder order. */
+export function orderFoldersForLibrary(folders: readonly PromptFolder[]): PromptFolder[] {
+  return [...folders].sort((left, right) => {
+    const leftIsInbox = left.id === "folder-inbox";
+    const rightIsInbox = right.id === "folder-inbox";
+    return Number(leftIsInbox) - Number(rightIsInbox);
+  });
+}
+
 export function promptMatchesLibraryFilters(
   prompt: LibraryPrompt,
   query: string,
-  selectedTags: string[],
 ): boolean {
   const normalizedQuery = query.trim().toLocaleLowerCase("zh-CN");
-  const searchable = `${prompt.title} ${prompt.content} ${prompt.tags.join(" ")} ${prompt.tags.map((tag) => `#${tag}`).join(" ")}`
+  const searchable = `${prompt.title} ${prompt.content}`
     .toLocaleLowerCase("zh-CN");
-  const matchesQuery = !normalizedQuery || searchable.includes(normalizedQuery);
-  const matchesAnyTag = selectedTags.length === 0 || selectedTags.some((tag) => prompt.tags.includes(tag));
-  return matchesQuery && matchesAnyTag;
+  return !normalizedQuery || searchable.includes(normalizedQuery);
 }
 
 export function folderMatchesLibraryQuery(folder: PromptFolder, query: string): boolean {
@@ -33,19 +39,17 @@ export function groupLibraryResults(
   folders: PromptFolder[],
   prompts: LibraryPrompt[],
   query: string,
-  selectedTags: string[],
 ): LibraryFolderGroup[] {
-  return buildLibraryListModel(folders, prompts, query, selectedTags).folderGroups;
+  return buildLibraryListModel(folders, prompts, query).folderGroups;
 }
 
 export function buildLibraryListModel(
   folders: PromptFolder[],
   prompts: LibraryPrompt[],
   query: string,
-  selectedTags: string[],
 ): LibraryListModel {
-  const matchingPrompts = prompts.filter((prompt) => promptMatchesLibraryFilters(prompt, query, selectedTags));
-  const hasActiveFilter = Boolean(query.trim()) || selectedTags.length > 0;
+  const matchingPrompts = prompts.filter((prompt) => promptMatchesLibraryFilters(prompt, query));
+  const hasActiveFilter = Boolean(query.trim());
   const folderIds = new Set(folders.map((folder) => folder.id));
   const folderGroups = folders.flatMap((folder) => {
     const folderPrompts = matchingPrompts.filter((prompt) => prompt.folderId === folder.id);

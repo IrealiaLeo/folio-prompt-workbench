@@ -18,10 +18,7 @@ export interface WorkspaceRepository {
   deleteLibraryPrompt(id: string): Promise<void>;
   saveFolder(folder: PromptFolder): Promise<void>;
   deleteFolder(id: string): Promise<void>;
-  saveTag(tag: string): Promise<void>;
-  renameTag(currentName: string, nextName: string): Promise<void>;
-  deleteTag(tag: string): Promise<void>;
-  createVersion(version: PromptVersion): Promise<void>;
+  createVersion(version: PromptVersion): Promise<PromptVersion>;
   renameVersion(id: string, label: string): Promise<void>;
   restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void>;
   deleteVersion(id: string): Promise<void>;

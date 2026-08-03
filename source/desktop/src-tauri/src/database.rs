@@ -72,6 +72,18 @@ pub fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_unify_prompt_library.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "remove_prompt_tags",
+            sql: include_str!("../migrations/0006_remove_tags.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 7,
+            description: "add_manual_version_sequences",
+            sql: include_str!("../migrations/0007_version_sequences.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

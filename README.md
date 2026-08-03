@@ -75,6 +75,7 @@ pnpm run test:library-dom
 - [测试](source/desktop/docs/TESTING.md)
 - [发布](source/desktop/docs/RELEASE.md)
 - [已知风险](source/desktop/docs/internal/KNOWN_ISSUES.md)
+- [V3 实施说明](source/desktop/docs/internal/V3_IMPLEMENTATION_NOTE-v0.2.md)
 
 ## 数据与隐私
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HISTORY_ACTION_ORDER, historyDisplayTitle, restoreSafetyLabel } from "../src/domain/history";
+import {
+  HISTORY_ACTION_ORDER,
+  createManualVersionLabel,
+  historyDisplayTitle,
+  restoreSafetyLabel,
+} from "../src/domain/history";
 import type { PromptVersion } from "../src/domain/models";
 import { executeDeleteHistory, executeOpenHistory } from "../src/ui/history-use-cases";
 
@@ -22,6 +27,62 @@ describe("draft history behavior", () => {
   it("places delete before restore in the actual action order", () => {
     expect(HISTORY_ACTION_ORDER).toEqual(["delete", "restore"]);
     expect(HISTORY_ACTION_ORDER.indexOf("delete")).toBeLessThan(HISTORY_ACTION_ORDER.indexOf("restore"));
+  });
+
+  it("does not number the first manual snapshot and increments same-title snapshots", () => {
+    const date = new Date(2026, 7, 3, 14, 5);
+    const first = createManualVersionLabel(date, "开发 Prompt", []);
+    expect(first).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2} 开发 Prompt$/);
+
+    const second = createManualVersionLabel(date, "开发 Prompt", [
+      {
+        id: "version-1",
+        promptId: "prompt-1",
+        label: first,
+        title: "开发 Prompt",
+        content: "a",
+        createdAt: date.toISOString(),
+      },
+    ]);
+    expect(second).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2} 开发 Prompt1$/);
+  });
+
+  it("does not let seed or restore-safety labels consume manual numbering", () => {
+    const date = new Date(2026, 7, 3, 14, 5);
+    const label = createManualVersionLabel(date, "开发 Prompt", [
+      {
+        id: "seed",
+        promptId: "prompt-1",
+        label: "第一次梳理核心目标",
+        title: "开发 Prompt",
+        content: "seed",
+        createdAt: date.toISOString(),
+      },
+      {
+        id: "safety",
+        promptId: "prompt-1",
+        label: "恢复前 · 开发 Prompt",
+        title: "开发 Prompt",
+        content: "draft",
+        createdAt: date.toISOString(),
+      },
+    ]);
+    expect(label).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2} 开发 Prompt$/);
+  });
+
+  it("uses the fallback title consistently for blank-title snapshots", () => {
+    const first = createManualVersionLabel(new Date(2026, 7, 3, 14, 5), "", []);
+    const second = createManualVersionLabel(new Date(2026, 7, 3, 14, 8), "", [{
+      id: "blank-1",
+      promptId: "prompt-1",
+      label: first,
+      title: "",
+      content: "",
+      createdAt: new Date(2026, 7, 3, 14, 5).toISOString(),
+    }]);
+
+    expect(first).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2} 无标题草稿$/);
+    expect(second).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2} 无标题草稿1$/);
   });
 
   it("saves the current draft before opening history", async () => {

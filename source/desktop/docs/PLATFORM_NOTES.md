@@ -10,6 +10,8 @@ Folio Desktop 以 Windows 和 macOS 共用业务代码为目标，但当前不�
 
 平台差异应集中在 `src-tauri/src/platform.rs` 和 TypeScript 平台适配层。
 
+日志目录探测也属于平台边界：Windows 默认使用 `%LOCALAPPDATA%\\app.folio.prompt\\logs`，macOS 默认使用 `~/Library/Logs/app.folio.prompt`。目录不可写时统一降级到标准错误输出，不能将日志错误升级为启动 panic。
+
 ## 2. 共用能力与平台责任
 
 | 能力 | 共用逻辑 | 必须分别验证 |

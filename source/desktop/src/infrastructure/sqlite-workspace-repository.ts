@@ -1,7 +1,7 @@
 import Database from "@tauri-apps/plugin-sql";
 import { invoke } from "@tauri-apps/api/core";
 import { SCHEMA_VERSION, type LibraryPrompt, type PromptDocument, type PromptFolder, type PromptVersion, type WorkspaceState } from "../domain/models";
-import { createSeedWorkspace, createVersionLabel } from "../domain/seed";
+import { createSeedWorkspace } from "../domain/seed";
 import type { WorkspaceRepository } from "./workspace-repository";
 
 interface PromptRow {
@@ -33,7 +33,6 @@ interface LibraryPromptRow {
   folder_id: string;
   title: string;
   content: string;
-  tags: string;
   created_at: number;
   updated_at: number;
 }
@@ -55,11 +54,10 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
 
   async loadWorkspace(): Promise<WorkspaceState> {
     const database = this.requireDatabase();
-    const [promptRows, folderRows, libraryRows, tagRows, settingRows] = await Promise.all([
+    const [promptRows, folderRows, libraryRows, settingRows] = await Promise.all([
       database.select<PromptRow[]>("SELECT * FROM prompts ORDER BY updated_at DESC LIMIT 1"),
       database.select<FolderRow[]>("SELECT * FROM prompt_folders ORDER BY updated_at DESC"),
       database.select<LibraryPromptRow[]>("SELECT * FROM library_prompts ORDER BY updated_at DESC"),
-      database.select<{ name: string }[]>("SELECT name FROM prompt_tags ORDER BY name ASC"),
       database.select<{ key: string; value: string }[]>("SELECT key, value FROM settings"),
     ]);
     const prompt = promptRows[0];
@@ -77,7 +75,6 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
       libraryPrompts: libraryRows.map((row) => this.toLibraryPrompt(row)),
       folders: folderRows.map((row) => this.toFolder(row)),
       settings: this.readSettings(settingRows),
-      tags: tagRows.map((row) => row.name),
       versions: versionRows.map((row) => this.toVersion(row)),
     };
   }
@@ -117,20 +114,9 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
     await invoke("delete_folder_atomic", { folderId: id });
   }
 
-  async saveTag(tag: string): Promise<void> {
-    await this.requireDatabase().execute("INSERT OR IGNORE INTO prompt_tags (name, created_at) VALUES ($1, $2)", [tag, Date.now()]);
-  }
-
-  async deleteTag(tag: string): Promise<void> {
-    await invoke("delete_tag_atomic", { tag });
-  }
-
-  async renameTag(currentName: string, nextName: string): Promise<void> {
-    await invoke("rename_tag_atomic", { currentName, nextName });
-  }
-
-  async createVersion(version: PromptVersion): Promise<void> {
-    await invoke("create_version_atomic", { version: this.toVersionWrite(version) });
+  async createVersion(version: PromptVersion): Promise<PromptVersion> {
+    const label = await invoke<string>("create_version_atomic", { version: this.toVersionWrite(version) });
+    return { ...version, label };
   }
 
   async renameVersion(id: string, label: string): Promise<void> {
@@ -165,7 +151,6 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
       folderId: prompt.folderId,
       title: prompt.title,
       content: prompt.content,
-      tags: prompt.tags,
       createdAt: Date.parse(prompt.createdAt),
       updatedAt: Date.parse(prompt.updatedAt),
     };
@@ -186,7 +171,6 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
         createdAt: Date.parse(folder.createdAt),
         updatedAt: Date.parse(folder.updatedAt),
       })),
-      tags: workspace.tags,
       versions: workspace.versions.map((version) => ({
         id: version.id,
         promptId: version.promptId,
@@ -231,7 +215,7 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
     return {
       id: row.id,
       promptId: row.prompt_id,
-      label: row.label || createVersionLabel(createdAt),
+      label: row.label || `${createdAt.toISOString().slice(5, 16).replace("T", " ")} ${row.title.trim() || "未命名草稿"}`,
       title: row.title,
       content: row.content,
       createdAt: createdAt.toISOString(),
@@ -248,19 +232,11 @@ export class SqliteWorkspaceRepository implements WorkspaceRepository {
   }
 
   private toLibraryPrompt(row: LibraryPromptRow): LibraryPrompt {
-    let tags: string[] = [];
-    try {
-      const parsed: unknown = JSON.parse(row.tags);
-      if (Array.isArray(parsed)) tags = parsed.filter((tag): tag is string => typeof tag === "string");
-    } catch {
-      tags = row.tags ? row.tags.split(",").map((tag) => tag.trim()).filter(Boolean) : [];
-    }
     return {
       id: row.id,
       folderId: row.folder_id,
       title: row.title,
       content: row.content,
-      tags,
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: new Date(row.updated_at).toISOString(),
     };
