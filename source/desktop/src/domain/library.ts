@@ -4,6 +4,9 @@ import { makeReusableInsertion } from "./markdown";
 export interface LibraryFolderGroup {
   folder: PromptFolder;
   prompts: LibraryPrompt[];
+  folderMatched: boolean;
+  promptMatched: boolean;
+  collapsedByDefault: boolean;
 }
 
 export interface LibraryListModel {
@@ -52,9 +55,19 @@ export function buildLibraryListModel(
   const hasActiveFilter = Boolean(query.trim());
   const folderIds = new Set(folders.map((folder) => folder.id));
   const folderGroups = folders.flatMap((folder) => {
-    const folderPrompts = matchingPrompts.filter((prompt) => prompt.folderId === folder.id);
-    return !hasActiveFilter || folderPrompts.length > 0 || folderMatchesLibraryQuery(folder, query)
-      ? [{ folder, prompts: folderPrompts }]
+    const folderMatched = folderMatchesLibraryQuery(folder, query);
+    const promptMatches = matchingPrompts.filter((prompt) => prompt.folderId === folder.id);
+    const allFolderPrompts = prompts.filter((prompt) => prompt.folderId === folder.id);
+    const folderPrompts = folderMatched ? allFolderPrompts : promptMatches;
+    const promptMatched = promptMatches.length > 0;
+    return !hasActiveFilter || folderPrompts.length > 0 || folderMatched
+      ? [{
+        folder,
+        prompts: folderPrompts,
+        folderMatched,
+        promptMatched,
+        collapsedByDefault: hasActiveFilter && folderMatched && !promptMatched,
+      }]
       : [];
   });
   const ungroupedPrompts = matchingPrompts.filter((prompt) => !folderIds.has(prompt.folderId));

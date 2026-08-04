@@ -1165,7 +1165,8 @@ export class ComposerView {
 
   private startFolderRename(folderId: string): void {
     const folder = this.requireWorkspace().folders.find((item) => item.id === folderId);
-    if (!folder || folder.id === "folder-inbox" || this.creatingFolder) return;
+    if (!folder || folder.id === "folder-inbox") return;
+    this.creatingFolder = false;
     this.editingFolderId = folder.id;
     this.renderFolderManagement();
     this.focusFolderEditor(folder.id, true);
@@ -1252,6 +1253,17 @@ export class ComposerView {
       input.setAttribute("aria-label", folderId ? `编辑 ${currentName}` : "新建文件夹名称");
     } else {
       name.textContent = currentName;
+      if (folderId && folderId !== "folder-inbox") {
+        name.tabIndex = 0;
+        name.title = "重命名";
+        name.addEventListener("click", () => this.startFolderRename(folderId));
+        name.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            this.startFolderRename(folderId);
+          }
+        });
+      }
     }
     const total = createElement("small");
     total.textContent = `${count} 个 Prompt`;
@@ -1334,10 +1346,10 @@ export class ComposerView {
       this.libraryList.append(empty);
       return;
     }
-    for (const { folder, prompts: folderPrompts } of folderGroups) {
+    for (const { folder, prompts: folderPrompts, collapsedByDefault } of folderGroups) {
       const itemCount = folderPrompts.length;
       const group = createElement("section", "library-group");
-      const initiallyCollapsed = this.collapsedFolderIds.has(folder.id);
+      const initiallyCollapsed = collapsedByDefault || this.collapsedFolderIds.has(folder.id);
       if (initiallyCollapsed) group.classList.add("is-collapsed");
       const heading = createElement("header", "library-group-heading");
       heading.innerHTML = `<span class="folder-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></svg><strong></strong><small></small></span><button class="icon-button folder-toggle" type="button" aria-label="收起文件夹" aria-expanded="true" title="收起"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>`;

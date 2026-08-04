@@ -39,7 +39,7 @@ describe("Prompt library filters", () => {
     expect(promptMatchesLibraryFilters(prompt, "开发")).toBe(false);
   });
 
-  it("renders a folder-name match without leaking unrelated prompts", () => {
+  it("renders a folder-name match with that folder's prompts only", () => {
     const folders: PromptFolder[] = [
       { id: "folder-development", name: "开发调试", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
       { id: "folder-research", name: "竞品调研", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
@@ -47,7 +47,22 @@ describe("Prompt library filters", () => {
     const groups = groupLibraryResults(folders, [prompt], "开发");
     expect(groups).toHaveLength(1);
     expect(groups[0]?.folder.id).toBe("folder-development");
-    expect(groups[0]?.prompts).toEqual([]);
+    expect(groups[0]?.prompts).toEqual([prompt]);
+    expect(groups[0]?.collapsedByDefault).toBe(true);
+  });
+
+  it("keeps a searched folder expanded when one of its prompts also matches", () => {
+    const folderPrompt = { ...prompt, title: "开发接口异常排查" };
+    const model = buildLibraryListModel(
+      [{ id: "folder-development", name: "开发调试", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt }],
+      [folderPrompt],
+      "开发",
+    );
+
+    expect(model.folderGroups[0]?.prompts).toEqual([folderPrompt]);
+    expect(model.folderGroups[0]?.folderMatched).toBe(true);
+    expect(model.folderGroups[0]?.promptMatched).toBe(true);
+    expect(model.folderGroups[0]?.collapsedByDefault).toBe(false);
   });
 
   it("inserts the Prompt as a level-two section without duplicating its heading", () => {
@@ -75,6 +90,7 @@ describe("Prompt library filters", () => {
 
     expect(model.folderGroups.map((group) => group.folder.id)).toEqual(["folder-development", "folder-empty"]);
     expect(model.folderGroups[0]?.prompts).toEqual([prompt]);
+    expect(model.folderGroups[0]?.collapsedByDefault).toBe(false);
     expect(model.folderGroups[1]?.prompts).toEqual([]);
   });
 
