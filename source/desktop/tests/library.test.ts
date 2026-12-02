@@ -5,6 +5,7 @@ import {
   folderMatchesLibraryQuery,
   groupLibraryResults,
   libraryPromptInsertion,
+  orderFoldersForLibrary,
   promptMatchesLibraryFilters,
 } from "../src/domain/library";
 
@@ -13,27 +14,29 @@ const prompt: LibraryPrompt = {
   title: "接口异常排查清单",
   content: "检查请求参数和服务日志。",
   folderId: "folder-development",
-  tags: ["代码生成", "验收标准"],
   createdAt: "2026-08-01T00:00:00.000Z",
   updatedAt: "2026-08-01T00:00:00.000Z",
 };
 
 describe("Prompt library filters", () => {
-  it("uses OR semantics for multiple selected tags", () => {
-    expect(promptMatchesLibraryFilters(prompt, "", ["竞品调研", "验收标准"])).toBe(true);
-    expect(promptMatchesLibraryFilters(prompt, "", ["竞品调研", "需求分析"])).toBe(false);
+  it("keeps the system inbox at the bottom", () => {
+    const folders: PromptFolder[] = [
+      { id: "folder-inbox", name: "未分类", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
+      { id: "folder-user", name: "自建文件夹", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
+    ];
+    expect(orderFoldersForLibrary(folders).map((folder) => folder.id)).toEqual(["folder-user", "folder-inbox"]);
   });
 
-  it("searches title, content and tags", () => {
-    expect(promptMatchesLibraryFilters(prompt, "异常", [])).toBe(true);
-    expect(promptMatchesLibraryFilters(prompt, "服务日志", [])).toBe(true);
-    expect(promptMatchesLibraryFilters(prompt, "#代码生成", [])).toBe(true);
+  it("searches title and content only", () => {
+    expect(promptMatchesLibraryFilters(prompt, "异常")).toBe(true);
+    expect(promptMatchesLibraryFilters(prompt, "服务日志")).toBe(true);
+    expect(promptMatchesLibraryFilters(prompt, "代码生成")).toBe(false);
   });
 
   it("matches a folder by its own name", () => {
     const folder: PromptFolder = { id: "folder-1", name: "开发调试", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt };
     expect(folderMatchesLibraryQuery(folder, "开发")).toBe(true);
-    expect(promptMatchesLibraryFilters(prompt, "开发", [])).toBe(false);
+    expect(promptMatchesLibraryFilters(prompt, "开发")).toBe(false);
   });
 
   it("renders a folder-name match without leaking unrelated prompts", () => {
@@ -41,7 +44,7 @@ describe("Prompt library filters", () => {
       { id: "folder-development", name: "开发调试", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
       { id: "folder-research", name: "竞品调研", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt },
     ];
-    const groups = groupLibraryResults(folders, [prompt], "开发", []);
+    const groups = groupLibraryResults(folders, [prompt], "开发");
     expect(groups).toHaveLength(1);
     expect(groups[0]?.folder.id).toBe("folder-development");
     expect(groups[0]?.prompts).toEqual([]);
@@ -68,7 +71,6 @@ describe("Prompt library filters", () => {
       ],
       [prompt],
       "",
-      [],
     );
 
     expect(model.folderGroups.map((group) => group.folder.id)).toEqual(["folder-development", "folder-empty"]);
@@ -82,7 +84,6 @@ describe("Prompt library filters", () => {
       [{ id: "folder-development", name: "开发调试", createdAt: prompt.createdAt, updatedAt: prompt.updatedAt }],
       [ungrouped, prompt],
       "",
-      [],
     );
 
     expect(model.folderGroups[0]?.prompts).toEqual([prompt]);

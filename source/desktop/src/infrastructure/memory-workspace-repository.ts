@@ -1,9 +1,13 @@
 import { type LibraryPrompt, type PromptDocument, type PromptFolder, type PromptVersion, type WorkspaceState } from "../domain/models";
+import { createManualVersionLabel } from "../domain/history";
 import { createSeedWorkspace } from "../domain/seed";
 import type { WorkspaceRepository } from "./workspace-repository";
 
+const GENERATED_HISTORY_LABEL = /^\d{2}\/\d{2} \d{2}:\d{2} /;
+
 export class MemoryWorkspaceRepository implements WorkspaceRepository {
   private state: WorkspaceState = createSeedWorkspace();
+  private readonly nextManualSequence = new Map<string, number>();
 
   async initialize(): Promise<void> {
     return Promise.resolve();
@@ -41,28 +45,32 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
     }
   }
 
-  async saveTag(tag: string): Promise<void> {
-    if (tag && !this.state.tags.includes(tag)) this.state.tags.push(tag);
-  }
-
-  async deleteTag(tag: string): Promise<void> {
-    this.state.tags = this.state.tags.filter((item) => item !== tag);
-    this.state.libraryPrompts = this.state.libraryPrompts.map((prompt) => ({ ...prompt, tags: prompt.tags.filter((item) => item !== tag) }));
-  }
-
-  async renameTag(currentName: string, nextName: string): Promise<void> {
-    if (!nextName || (currentName !== nextName && this.state.tags.includes(nextName))) {
-      throw new Error("Tag name already exists.");
+  async createVersion(version: PromptVersion): Promise<PromptVersion> {
+    let saved = structuredClone(version);
+    if (GENERATED_HISTORY_LABEL.test(version.label)) {
+      const key = `${version.promptId}\u0000${version.title.trim()}`;
+      const displayTitle = version.title.trim() || "无标题草稿";
+      const timestampPrefix = version.label.match(GENERATED_HISTORY_LABEL)?.[0] ?? "";
+      const currentNext = this.nextManualSequence.get(key);
+      const synthetic = currentNext === undefined || currentNext === 0
+        ? []
+        : [{
+            ...version,
+            id: `synthetic-${key}`,
+            label: `${timestampPrefix}${displayTitle}${currentNext - 1}`,
+          }];
+      const assignedLabel = createManualVersionLabel(new Date(version.createdAt), version.title, [
+        ...this.state.versions,
+        ...synthetic,
+      ]);
+      saved = { ...saved, label: assignedLabel };
+      const assignedTimestampPrefix = assignedLabel.match(GENERATED_HISTORY_LABEL)?.[0] ?? "";
+      const suffixText = assignedLabel.slice(assignedTimestampPrefix.length + displayTitle.length);
+      const suffix = suffixText === "" ? 0 : Number(suffixText) || 0;
+      this.nextManualSequence.set(key, Math.max(currentNext ?? 0, suffix + 1));
     }
-    this.state.tags = this.state.tags.map((tag) => tag === currentName ? nextName : tag);
-    this.state.libraryPrompts = this.state.libraryPrompts.map((prompt) => ({
-      ...prompt,
-      tags: prompt.tags.map((tag) => tag === currentName ? nextName : tag),
-    }));
-  }
-
-  async createVersion(version: PromptVersion): Promise<void> {
-    this.state.versions.unshift(structuredClone(version));
+    this.state.versions.unshift(saved);
+    return structuredClone(saved);
   }
 
   async renameVersion(id: string, label: string): Promise<void> {
@@ -71,8 +79,8 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
     version.label = label;
   }
 
-  async restoreVersion(safetySnapshot: PromptVersion, restoredPrompt: PromptDocument): Promise<void> {
-    this.state.versions.unshift(structuredClone(safetySnapshot));
+  async restoreVersion(safetySnapshot: PromptVersion | null, restoredPrompt: PromptDocument): Promise<void> {
+    if (safetySnapshot) this.state.versions.unshift(structuredClone(safetySnapshot));
     this.state.prompt = structuredClone(restoredPrompt);
   }
 
@@ -81,6 +89,7 @@ export class MemoryWorkspaceRepository implements WorkspaceRepository {
   }
 
   async replaceWorkspace(workspace: WorkspaceState): Promise<void> {
+    this.nextManualSequence.clear();
     this.state = structuredClone(workspace);
   }
 }

@@ -29,6 +29,9 @@ export function parseWorkspaceExport(source: string): WorkspaceState {
   if (payload.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`不支持的数据版本：${String(payload.schemaVersion)}`);
   }
+  if (containsRemovedLibraryFields(payload.workspace)) {
+    throw new Error("V3 工作区不接受标签或旧复用内容字段。");
+  }
   const workspace = normalizeWorkspace(payload.workspace);
   if (!workspace || !isWorkspace(workspace)) {
     throw new Error("工作区内容不完整或格式错误。");
@@ -39,30 +42,38 @@ export function parseWorkspaceExport(source: string): WorkspaceState {
 function normalizeWorkspace(value: unknown): unknown {
   if (!isRecord(value)) return null;
   const folders = Array.isArray(value.folders) ? value.folders : [];
-  const fallbackFolderId = folders.find((folder) => isRecord(folder) && folder.name === "未分类")?.id;
-  const legacyPrompts = Array.isArray(value.reusableBlocks)
-    ? value.reusableBlocks.filter(isLegacyReusableBlock).map((block) => ({
-      id: `imported-${block.id}`,
-      title: block.title,
-      content: block.content,
-      folderId: typeof block.folderId === "string" ? block.folderId : fallbackFolderId,
-      tags: block.category ? [block.category] : [],
-      createdAt: block.createdAt,
-      updatedAt: block.updatedAt,
-    })).filter((prompt) => typeof prompt.folderId === "string")
-    : [];
   return {
     ...value,
-    libraryPrompts: [...(Array.isArray(value.libraryPrompts) ? value.libraryPrompts : []), ...legacyPrompts],
+    libraryPrompts: Array.isArray(value.libraryPrompts) ? value.libraryPrompts : [],
     folders,
-    tags: Array.isArray(value.tags) ? value.tags : [],
-    settings: isRecord(value.settings) ? value.settings : {
+    settings: normalizeSettings(value.settings),
+  };
+}
+
+function normalizeSettings(value: unknown): WorkspaceState["settings"] {
+  if (!isRecord(value)) {
+    return {
       collapseAfterCopy: true,
       retainDraftOnClose: true,
-      defaultEntry: "draft",
       shortcut: "CommandOrControl+Shift+Space",
-    },
+    };
+  }
+  return {
+    collapseAfterCopy: value.collapseAfterCopy !== false,
+    retainDraftOnClose: value.retainDraftOnClose !== false,
+    shortcut: typeof value.shortcut === "string" && value.shortcut
+      ? value.shortcut
+      : "CommandOrControl+Shift+Space",
   };
+}
+
+function containsRemovedLibraryFields(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if ("tags" in value || "tag" in value || "category" in value || "reusableBlocks" in value) {
+    return true;
+  }
+  return Array.isArray(value.libraryPrompts)
+    && value.libraryPrompts.some((prompt) => containsRemovedLibraryFields(prompt));
 }
 
 function isWorkspace(value: unknown): value is WorkspaceState {
@@ -76,8 +87,6 @@ function isWorkspace(value: unknown): value is WorkspaceState {
     && value.libraryPrompts.every(isLibraryPrompt)
     && Array.isArray(value.folders)
     && value.folders.every(isFolder)
-    && Array.isArray(value.tags)
-    && value.tags.every((tag) => typeof tag === "string")
     && isSettings(value.settings)
     && Array.isArray(value.versions)
     && value.versions.every(isPromptVersion);
@@ -89,24 +98,14 @@ function isFolder(value: unknown): boolean {
 
 function isLibraryPrompt(value: unknown): boolean {
   return isRecord(value)
-    && hasStrings(value, ["id", "title", "content", "folderId", "createdAt", "updatedAt"])
-    && Array.isArray(value.tags)
-    && value.tags.every((tag) => typeof tag === "string");
+    && hasStrings(value, ["id", "title", "content", "folderId", "createdAt", "updatedAt"]);
 }
 
 function isSettings(value: unknown): boolean {
   return isRecord(value)
     && typeof value.collapseAfterCopy === "boolean"
     && typeof value.retainDraftOnClose === "boolean"
-    && (value.defaultEntry === "draft" || value.defaultEntry === "library")
     && typeof value.shortcut === "string";
-}
-
-function isLegacyReusableBlock(value: unknown): value is Record<string, unknown> & {
-  id: string; title: string; category: string; content: string; createdAt: string; updatedAt: string;
-} {
-  return isRecord(value)
-    && hasStrings(value, ["id", "title", "category", "content", "createdAt", "updatedAt"]);
 }
 
 function isPromptVersion(value: unknown): value is PromptVersion {

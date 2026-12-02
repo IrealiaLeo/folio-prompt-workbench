@@ -150,6 +150,7 @@ const editorTheme = EditorView.theme({
   },
   ".cm-cursor, .cm-dropCursor": {
     borderLeftColor: "#39775d",
+    maxHeight: "1.9em",
   },
   ".cm-selectionBackground, ::selection": {
     backgroundColor: "#cfe5d9 !important",
@@ -249,7 +250,10 @@ export class MarkdownEditor {
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       EditorView.lineWrapping,
-      placeholder("从这里开始写 Prompt…\n\n使用 ## 创建章节，按 Ctrl/⌘ + K 插入复用内容。"),
+      // Keep the placeholder to one visual line. A multiline placeholder is
+      // rendered inside CodeMirror's first line decoration and makes the empty
+      // document caret inherit the hint's full height.
+      placeholder("从这里开始写 Prompt…"),
       editorTheme,
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !this.suppressChange) {

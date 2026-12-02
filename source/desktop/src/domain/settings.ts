@@ -36,23 +36,21 @@ export function decideDraftAfterCollapse(
   };
 }
 
+export function destinationForOpen(trigger: "insert-button"): "full-library";
+export function destinationForOpen(trigger: "shortcut"): "compact-insert";
+export function destinationForOpen(trigger: "default"): "draft";
+/** @deprecated Kept as a source-compatible bridge for older callers/imported tests. */
+export function destinationForOpen(settings: WorkspaceSettings, trigger: "insert-button"): "full-library";
+/** @deprecated Kept as a source-compatible bridge for older callers/imported tests. */
+export function destinationForOpen(settings: WorkspaceSettings, trigger: "shortcut"): "compact-insert";
+/** @deprecated Kept as a source-compatible bridge for older callers/imported tests. */
+export function destinationForOpen(settings: WorkspaceSettings, trigger: "default"): "draft";
 export function destinationForOpen(
-  settings: WorkspaceSettings,
-  trigger: "insert-button",
-): "full-library";
-export function destinationForOpen(
-  settings: WorkspaceSettings,
-  trigger: "shortcut",
-): "compact-insert";
-export function destinationForOpen(
-  settings: WorkspaceSettings,
-  trigger: "default",
-): "draft" | "full-library";
-export function destinationForOpen(
-  settings: WorkspaceSettings,
-  trigger: OpenTrigger,
+  settingsOrTrigger: WorkspaceSettings | OpenTrigger,
+  legacyTrigger?: OpenTrigger,
 ): OpenDestination {
+  const trigger = typeof settingsOrTrigger === "string" ? settingsOrTrigger : legacyTrigger ?? "default";
   if (trigger === "insert-button") return "full-library";
   if (trigger === "shortcut") return "compact-insert";
-  return settings.defaultEntry === "library" ? "full-library" : "draft";
+  return "draft";
 }

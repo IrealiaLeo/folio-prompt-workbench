@@ -1,5 +1,4 @@
 import {
-  APP_VERSION,
   SCHEMA_VERSION,
   type LibraryPrompt,
   type PromptFolder,
@@ -17,8 +16,8 @@ const SEED_PROMPT = `## 背景与核心目标
 
 ## 约束与规则
 
-- Prompt 和复用内容默认只保存在本机。
-- 插入复用内容时保留当前思考位置。
+- Prompt 和 Prompt 库内容默认只保存在本机。
+- 插入 Prompt 库内容时保留当前思考位置。
 - 复制成功后收起窗口，但不清空草稿。
 
 ## 输出格式
@@ -32,40 +31,35 @@ const seedFolders: Array<Pick<PromptFolder, "id" | "name">> = [
   { id: "folder-content", name: "内容与运营" },
 ];
 
-const seedLibrary: Array<Pick<LibraryPrompt, "id" | "title" | "content" | "folderId" | "tags">> = [
+const seedLibrary: Array<Pick<LibraryPrompt, "id" | "title" | "content" | "folderId">> = [
   {
     id: "prompt-user-research",
     title: "用户访谈提纲生成",
     folderId: "folder-product",
-    tags: ["需求分析", "用户研究"],
     content: "你是一名资深产品经理。请围绕【产品目标】和【目标用户】设计一份用户访谈提纲，包含访谈目标、筛选条件、问题顺序和追问方向。避免诱导性问题，并说明每个问题希望验证的假设。",
   },
   {
     id: "prompt-competitor-analysis",
     title: "竞品功能对比分析",
     folderId: "folder-product",
-    tags: ["竞品调研", "产品分析"],
     content: "请根据以下竞品资料完成结构化对比：核心用户、主要场景、关键功能、交互路径、优势与短板。最后输出机会点、风险和建议验证的问题。资料如下：\n\n【粘贴竞品资料】",
   },
   {
     id: "prompt-code-review",
     title: "代码变更审查",
     folderId: "folder-development",
-    tags: ["代码生成", "质量检查"],
     content: "请审查下面的代码变更，优先指出会导致功能错误、数据丢失、兼容性问题或测试缺口的事项。按严重程度排序，并给出文件位置、复现条件和最小修复建议。\n\n【粘贴代码或 diff】",
   },
   {
     id: "prompt-test-case",
     title: "功能验收用例整理",
     folderId: "folder-development",
-    tags: ["测试", "验收标准"],
     content: "请把以下功能需求整理成可执行的验收用例，覆盖正常流程、边界条件、错误状态和数据持久化。每条用例包含前置条件、操作步骤、预期结果和优先级。\n\n【功能需求】",
   },
   {
     id: "prompt-weekly-content",
     title: "周报内容提炼",
     folderId: "folder-content",
-    tags: ["内容运营", "总结"],
     content: "请将本周工作记录整理成简洁周报，分为本周完成、关键结果、问题与风险、下周计划四部分。保留事实和数字，不夸大成果，并把需要协作的事项单独列出。\n\n【工作记录】",
   },
 ];
@@ -74,7 +68,6 @@ export function createSeedWorkspace(now = new Date().toISOString()): WorkspaceSt
   const settings: WorkspaceSettings = {
     collapseAfterCopy: true,
     retainDraftOnClose: true,
-    defaultEntry: "draft",
     shortcut: "CommandOrControl+Shift+Space",
   };
   return {
@@ -86,7 +79,6 @@ export function createSeedWorkspace(now = new Date().toISOString()): WorkspaceSt
       updatedAt: now,
     },
     folders: seedFolders.map((folder) => ({ ...folder, createdAt: now, updatedAt: now })),
-    tags: [...new Set(seedLibrary.flatMap((prompt) => prompt.tags))],
     settings,
     libraryPrompts: seedLibrary.map((prompt) => ({ ...prompt, createdAt: now, updatedAt: now })),
     versions: [
@@ -113,14 +105,4 @@ export function createSeedWorkspace(now = new Date().toISOString()): WorkspaceSt
 export function makeId(prefix: string): string {
   const randomPart = crypto.randomUUID?.() ?? Math.random().toString(16).slice(2);
   return `${prefix}-${randomPart}`;
-}
-
-export function createVersionLabel(date = new Date()): string {
-  const datePart = new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-  return `${datePart} · ${APP_VERSION}`;
 }

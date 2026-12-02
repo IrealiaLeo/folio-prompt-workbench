@@ -46,8 +46,8 @@ Desktop 工程将已经验证的 Prompt 创作交互迁移到真正的本地应�
 
 纯 TypeScript 业务层：
 
-- `models.ts`：Prompt、复用内容、版本、设置和工作区类型。
-- `markdown.ts`：标题解析、章节统计和复用内容拼装规则。
+- `models.ts`：Prompt、Prompt 库条目、版本、设置和工作区类型。
+- `markdown.ts`：标题解析、章节统计和 Prompt 库内容拼装规则。
 - `seed.ts`：首次体验的最小种子数据。
 
 该层必须可在 Node 测试环境运行，不依赖 DOM、SQLite 或 Tauri。
@@ -61,7 +61,7 @@ Desktop 工程将已经验证的 Prompt 创作交互迁移到真正的本地应�
 - `sqlite-workspace-repository.ts`：正式桌面运行使用本机 SQLite。
 - `repository-factory.ts`：按运行环境选择实现。
 
-禁止在 UI 中直接拼 SQL。导入替换通过 Repository 事务完成，文件选择和安全备份通过 PlatformAdapter/Rust 命令完成。
+禁止在 UI 中直接拼 SQL。文件选择和安全备份通过 PlatformAdapter/Rust 命令完成；V3 不在主界面展示导入/导出入口，传输校验拒绝标签和旧复用内容字段。
 
 ### `src/platform/`
 
@@ -151,7 +151,7 @@ tray quit → process exit
 ### 原位复用
 
 1. UI 保存当前光标/选区。
-2. 仓库读取复用内容。
+2. 仓库读取 Prompt 库内容。
 3. 用户选择条目。
 4. 领域规则生成 `## 标题\n\n正文`。
 5. UI 在捕获的位置插入，不跳到整篇末尾。
@@ -178,10 +178,11 @@ tray quit → process exit
 
 ## 7. 信任边界
 
-- Prompt 正文、复用内容和版本属于用户本地敏感数据。
+- Prompt 正文、Prompt 库内容和版本属于用户本地敏感数据。
 - 前端只能通过受限 capability 使用必要的原生能力。
 - 不上传内容，不调用 AI API，不监听全局剪贴板。
 - 日志只记录动作、版本、错误类别和匿名技术上下文，不记录正文。
+- 文件日志目录在初始化前执行可写性探测；探测失败时降级到 stderr，不能阻断数据库、窗口或快捷键启动。
 - `capabilities/main.json` 应保持最小权限；新增权限必须同时解释使用场景。
 
 ## 8. Web Demo 隔离

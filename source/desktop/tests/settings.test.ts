@@ -5,13 +5,12 @@ import { decideDraftAfterCollapse, destinationForOpen, saveDraftForCollapse } fr
 import { parseWorkspaceExport, serializeWorkspace } from "../src/domain/workspace-transfer";
 
 describe("effective settings behavior", () => {
-  it("keeps the three settings through a serialized process restart", () => {
+  it("keeps the settings through a serialized process restart", () => {
     const workspace = createSeedWorkspace();
     workspace.settings = {
       ...workspace.settings,
       collapseAfterCopy: false,
       retainDraftOnClose: false,
-      defaultEntry: "library",
     };
 
     const restarted = parseWorkspaceExport(serializeWorkspace(workspace));
@@ -61,17 +60,14 @@ describe("effective settings behavior", () => {
     expect(visible).toEqual(current);
   });
 
-  it("applies default entry only to default and orb opening", () => {
+  it("always opens the draft by default while preserving explicit library entry points", () => {
     const workspace = createSeedWorkspace();
-    workspace.settings.defaultEntry = "library";
 
-    expect(destinationForOpen(workspace.settings, "default")).toBe("full-library");
-    expect(destinationForOpen(workspace.settings, "insert-button")).toBe("full-library");
-    expect(destinationForOpen(workspace.settings, "shortcut")).toBe("compact-insert");
-
-    workspace.settings.defaultEntry = "draft";
     expect(destinationForOpen(workspace.settings, "default")).toBe("draft");
+    expect(destinationForOpen("default")).toBe("draft");
     expect(destinationForOpen(workspace.settings, "insert-button")).toBe("full-library");
+    expect(destinationForOpen("insert-button")).toBe("full-library");
     expect(destinationForOpen(workspace.settings, "shortcut")).toBe("compact-insert");
+    expect(destinationForOpen("shortcut")).toBe("compact-insert");
   });
 });

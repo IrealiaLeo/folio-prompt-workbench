@@ -9,14 +9,15 @@
 - 浏览器 `pnpm dev` 使用 MemoryRepository，刷新后丢失，不与正式数据库同步。
 - 当前没有云同步、账号或遥测。
 
-当前 schema 版本：`1`。
+当前 schema 版本：`7`。
 
 ## 2. 关系概览
 
 ```text
 prompts 1 ────── * prompt_versions
 
-reusable_contents   独立于当前 Prompt
+library_prompts     归属于文件夹的 Prompt 库条目
+prompt_version_sequences  历史快照序号的单调计数器
 settings            键值型应用偏好（当前预留）
 ```
 
@@ -43,25 +44,24 @@ Alpha 的产品层只有一个当前 Prompt，但 schema 保留多个 `prompts` 
 - 没有 Prompt 列表；
 - Repository 读取最近更新的一条作为当前文稿。
 
-## 4. `reusable_contents`
+## 4. `library_prompts`
 
-保存可在光标处插入的复用内容。
+保存可在当前光标处插入的 Prompt 库内容。
 
 | 字段 | 类型 | 约束/含义 |
 |---|---|---|
 | `id` | TEXT | 主键 |
 | `title` | TEXT | 插入时生成 `## 标题` |
-| `content` | TEXT | 复用正文 |
-| `tag` | TEXT | 类型/标签；领域层名称为 `category` |
-| `use_count` | INTEGER | 非负调用次数，默认 `0` |
+| `content` | TEXT | Prompt 库正文 |
+| `folder_id` | TEXT | 所属单层文件夹；系统文件夹为“未分类” |
 | `created_at` | INTEGER | epoch 毫秒 |
 | `updated_at` | INTEGER | epoch 毫秒，索引降序 |
 
 当前限制：
 
-- `use_count` 已在 schema 预留，但插入后尚未递增；
-- UI 支持新增与搜索，不支持完整编辑、删除、批量导入；
-- 当前 `tag` 是单字符串，不是多对多标签系统。
+- 一个 Prompt 同一时间只能属于一个文件夹；
+- UI 支持新增、编辑、删除、搜索、拖拽归类和原位插入；
+- V3 不再有标签实体、标签关联、标签筛选或标签字段。
 
 ## 5. `prompt_versions`
 
@@ -95,9 +95,19 @@ Alpha 的产品层只有一个当前 Prompt，但 schema 保留多个 `prompts` 
 
 未来写入结构化值时应记录 JSON schema 和默认值；不要将任意不受控对象直接序列化进 `value`。
 
-## 7. Migration
+## 7. `prompt_version_sequences`
 
-`src-tauri/migrations/0001_initial.sql` 由 Tauri SQL 插件在事务中执行。任何 schema 变更：
+该表按 `prompt_id + title_key` 保存下一可用历史序号。序号分配和快照写入由 Rust 在同一 `BEGIN IMMEDIATE` 事务内完成：第一次同名快照不带序号，后续从 `1` 开始；删除历史版本不会让序号重新可用。
+
+## 8. Migration
+
+`src-tauri/migrations/0001_initial.sql` 由 Tauri SQL 插件在事务中执行。当前迁移链为 `0001`–`0007`：
+
+- `0005_unify_prompt_library.sql`：将旧复用内容统一到 Prompt 库；
+- `0006_remove_tags.sql`：重建 Prompt 库相关表并移除标签列、关联表和索引；
+- `0007_version_sequences.sql`：加入历史版本单调序号计数器。
+
+任何 schema 变更：
 
 1. 新增递增版本 migration，例如 `0002_add_version_title.sql`；
 2. 在 Rust `database.rs` 注册；
@@ -112,9 +122,9 @@ Alpha 的产品层只有一个当前 Prompt，但 schema 保留多个 `prompts` 
 - 删除用户数据库来绕过 migration 错误；
 - 在日志中输出 `content`。
 
-## 8. 备份、导入与删除
+## 9. 备份、导入与删除
 
-当前已实现 JSON 导入/导出：导入先校验 schema 和必填字段，展示影响数量，创建旧工作区安全备份，再在 SQLite 事务中替换。公众发布前仍需要：
+当前 JSON 导入/导出入口暂不在主界面展示；底层安全备份与传输校验仍保留。V3 传输格式只接受当前 Prompt、文件夹、草稿、设置和历史版本结构，遇到标签字段或旧 `reusableBlocks` 字段直接拒绝，不做兼容迁移。正式恢复入口重新开放前仍需要：
 
 - 用户可见的“打开数据目录”或导出路径；
 - 备份清理、备份恢复入口与跨平台文件格式回归；

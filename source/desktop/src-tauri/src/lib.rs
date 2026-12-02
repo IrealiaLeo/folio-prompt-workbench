@@ -1,5 +1,6 @@
 mod commands;
 mod database;
+mod logging;
 mod platform;
 mod state;
 mod tray;
@@ -22,11 +23,7 @@ pub fn run() {
                 log::error!("failed to surface existing Folio instance: {error}");
             }
         }))
-        .plugin(
-            tauri_plugin_log::Builder::new()
-                .level(log::LevelFilter::Info)
-                .build(),
-        )
+        .plugin(logging::plugin())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, received, event| {
@@ -69,8 +66,6 @@ pub fn run() {
             workspace_store::rename_version_atomic,
             workspace_store::delete_version_atomic,
             workspace_store::restore_version_atomic,
-            workspace_store::rename_tag_atomic,
-            workspace_store::delete_tag_atomic,
             workspace_store::delete_folder_atomic,
             workspace_store::replace_workspace_atomic
         ])

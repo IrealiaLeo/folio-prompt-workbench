@@ -21,7 +21,6 @@ pub struct LibraryPromptWrite {
     folder_id: String,
     title: String,
     content: String,
-    tags: Vec<String>,
     created_at: i64,
     updated_at: i64,
 }
@@ -51,7 +50,6 @@ pub struct VersionWrite {
 pub struct SettingsWrite {
     collapse_after_copy: bool,
     retain_draft_on_close: bool,
-    default_entry: String,
     shortcut: String,
 }
 
@@ -61,7 +59,6 @@ pub struct WorkspaceWrite {
     prompt: PromptWrite,
     library_prompts: Vec<LibraryPromptWrite>,
     folders: Vec<FolderWrite>,
-    tags: Vec<String>,
     versions: Vec<VersionWrite>,
     settings: SettingsWrite,
 }
@@ -119,25 +116,16 @@ async fn write_library_prompt(
     transaction: &mut Transaction<'_, Sqlite>,
     prompt: &LibraryPromptWrite,
 ) -> Result<(), sqlx::Error> {
-    for tag in &prompt.tags {
-        sqlx::query("INSERT OR IGNORE INTO prompt_tags (name, created_at) VALUES (?, ?)")
-            .bind(tag)
-            .bind(prompt.updated_at)
-            .execute(&mut **transaction)
-            .await?;
-    }
-    let tags = serde_json::to_string(&prompt.tags).unwrap_or_else(|_| "[]".to_owned());
     sqlx::query(
-        "INSERT INTO library_prompts (id, folder_id, title, content, tags, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?) \
+        "INSERT INTO library_prompts (id, folder_id, title, content, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?) \
          ON CONFLICT(id) DO UPDATE SET folder_id = excluded.folder_id, title = excluded.title, \
-         content = excluded.content, tags = excluded.tags, updated_at = excluded.updated_at",
+         content = excluded.content, updated_at = excluded.updated_at",
     )
     .bind(&prompt.id)
     .bind(&prompt.folder_id)
     .bind(&prompt.title)
     .bind(&prompt.content)
-    .bind(tags)
     .bind(prompt.created_at)
     .bind(prompt.updated_at)
     .execute(&mut **transaction)
@@ -177,7 +165,6 @@ async fn write_settings(
             "retainDraftOnClose",
             settings.retain_draft_on_close.to_string(),
         ),
-        ("defaultEntry", settings.default_entry.clone()),
         ("shortcut", settings.shortcut.clone()),
     ];
     for (key, value) in values {
@@ -211,13 +198,6 @@ async fn seed_workspace(
     }
     for folder in &workspace.folders {
         write_folder(transaction, folder).await?;
-    }
-    for tag in &workspace.tags {
-        sqlx::query("INSERT OR IGNORE INTO prompt_tags (name, created_at) VALUES (?, ?)")
-            .bind(tag)
-            .bind(timestamp_ms())
-            .execute(&mut **transaction)
-            .await?;
     }
     for prompt in &workspace.library_prompts {
         write_library_prompt(transaction, prompt).await?;
@@ -259,13 +239,115 @@ async fn save_library_prompt_in_pool(
     transaction.commit().await
 }
 
+fn display_version_title(title: &str) -> String {
+    let normalized = title.trim();
+    if normalized.is_empty() {
+        "未命名草稿".to_owned()
+    } else {
+        normalized.to_owned()
+    }
+}
+
+fn is_history_timestamp_prefix(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 11
+        && bytes[0].is_ascii_digit()
+        && bytes[1].is_ascii_digit()
+        && bytes[2] == b'/'
+        && bytes[3].is_ascii_digit()
+        && bytes[4].is_ascii_digit()
+        && bytes[5] == b' '
+        && bytes[6].is_ascii_digit()
+        && bytes[7].is_ascii_digit()
+        && bytes[8] == b':'
+        && bytes[9].is_ascii_digit()
+        && bytes[10].is_ascii_digit()
+}
+
+fn existing_manual_sequence(label: &str, title: &str) -> Option<i64> {
+    let display_title = display_version_title(title);
+    let marker = format!(" {display_title}");
+    let marker_start = label.find(&marker)?;
+    if !is_history_timestamp_prefix(&label[..marker_start]) {
+        return None;
+    }
+    let suffix = &label[marker_start + marker.len()..];
+    if suffix.is_empty() {
+        Some(0)
+    } else {
+        suffix.parse::<i64>().ok()
+    }
+}
+
+fn manual_label_base(label: &str, title: &str) -> String {
+    let display_title = display_version_title(title);
+    let marker = format!(" {display_title}");
+    let Some(marker_start) = label.find(&marker) else {
+        return label.to_owned();
+    };
+    let suffix = &label[marker_start + marker.len()..];
+    if suffix.is_empty() || suffix.chars().all(|character| character.is_ascii_digit()) {
+        label[..marker_start + marker.len()].to_owned()
+    } else {
+        label.to_owned()
+    }
+}
+
+async fn allocate_manual_version_label(
+    transaction: &mut Transaction<'_, Sqlite>,
+    version: &VersionWrite,
+) -> Result<String, sqlx::Error> {
+    let title_key = version.title.trim().to_owned();
+    let current = sqlx::query_scalar::<_, i64>(
+        "SELECT next_sequence FROM prompt_version_sequences WHERE prompt_id = ? AND title_key = ?",
+    )
+    .bind(&version.prompt_id)
+    .bind(&title_key)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    let next_sequence = if let Some(next) = current {
+        next
+    } else {
+        let labels = sqlx::query_scalar::<_, String>(
+            "SELECT label FROM prompt_versions WHERE prompt_id = ? AND trim(title) = ? AND reason = 'manual'",
+        )
+        .bind(&version.prompt_id)
+        .bind(&title_key)
+        .fetch_all(&mut **transaction)
+        .await?;
+        labels
+            .iter()
+            .filter_map(|label| existing_manual_sequence(label, &version.title))
+            .max()
+            .map_or(0, |sequence| sequence + 1)
+    };
+    sqlx::query(
+        "INSERT INTO prompt_version_sequences (prompt_id, title_key, next_sequence) VALUES (?, ?, ?) \
+         ON CONFLICT(prompt_id, title_key) DO UPDATE SET next_sequence = excluded.next_sequence",
+    )
+    .bind(&version.prompt_id)
+    .bind(&title_key)
+    .bind(next_sequence + 1)
+    .execute(&mut **transaction)
+    .await?;
+
+    let base = manual_label_base(&version.label, &version.title);
+    Ok(if next_sequence == 0 {
+        base
+    } else {
+        format!("{base}{next_sequence}")
+    })
+}
+
 async fn create_version_in_pool(
     pool: &SqlitePool,
     version: &VersionWrite,
-) -> Result<(), sqlx::Error> {
+) -> Result<String, sqlx::Error> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    write_version(&mut transaction, version).await?;
-    transaction.commit().await
+    let mut assigned = version.clone();
+    assigned.label = allocate_manual_version_label(&mut transaction, &assigned).await?;
+    write_version(&mut transaction, &assigned).await?;
+    transaction.commit().await.map(|()| assigned.label)
 }
 
 async fn rename_version_in_pool(
@@ -299,11 +381,13 @@ async fn delete_version_in_pool(pool: &SqlitePool, version_id: &str) -> Result<(
 
 async fn restore_version_in_pool(
     pool: &SqlitePool,
-    safety_snapshot: &VersionWrite,
+    safety_snapshot: Option<&VersionWrite>,
     restored_prompt: &PromptWrite,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    write_version(&mut transaction, safety_snapshot).await?;
+    if let Some(snapshot) = safety_snapshot {
+        write_version(&mut transaction, snapshot).await?;
+    }
     let result =
         sqlx::query("UPDATE prompts SET title = ?, content = ?, updated_at = ? WHERE id = ?")
             .bind(&restored_prompt.title)
@@ -315,78 +399,6 @@ async fn restore_version_in_pool(
     if result.rows_affected() != 1 {
         return Err(sqlx::Error::RowNotFound);
     }
-    transaction.commit().await
-}
-
-async fn rename_tag_in_pool(
-    pool: &SqlitePool,
-    current_name: &str,
-    next_name: &str,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    sqlx::query("INSERT INTO prompt_tags (name, created_at) VALUES (?, ?)")
-        .bind(next_name)
-        .bind(timestamp_ms())
-        .execute(&mut *transaction)
-        .await?;
-    let rows = sqlx::query_as::<_, (String, String)>(
-        "SELECT id, tags FROM library_prompts WHERE tags LIKE ?",
-    )
-    .bind(format!("%{current_name}%"))
-    .fetch_all(&mut *transaction)
-    .await?;
-    for (id, encoded_tags) in rows {
-        let mut tags: Vec<String> = serde_json::from_str(&encoded_tags).unwrap_or_default();
-        let mut changed = false;
-        for tag in &mut tags {
-            if tag == current_name {
-                *tag = next_name.to_owned();
-                changed = true;
-            }
-        }
-        if changed {
-            tags.sort();
-            tags.dedup();
-            sqlx::query("UPDATE library_prompts SET tags = ?, updated_at = ? WHERE id = ?")
-                .bind(serde_json::to_string(&tags).unwrap_or_else(|_| "[]".to_owned()))
-                .bind(timestamp_ms())
-                .bind(id)
-                .execute(&mut *transaction)
-                .await?;
-        }
-    }
-    sqlx::query("DELETE FROM prompt_tags WHERE name = ?")
-        .bind(current_name)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await
-}
-
-async fn delete_tag_in_pool(pool: &SqlitePool, deleted_tag: &str) -> Result<(), sqlx::Error> {
-    let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let rows = sqlx::query_as::<_, (String, String)>(
-        "SELECT id, tags FROM library_prompts WHERE tags LIKE ?",
-    )
-    .bind(format!("%{deleted_tag}%"))
-    .fetch_all(&mut *transaction)
-    .await?;
-    for (id, encoded_tags) in rows {
-        let mut tags: Vec<String> = serde_json::from_str(&encoded_tags).unwrap_or_default();
-        let original_len = tags.len();
-        tags.retain(|tag| tag != deleted_tag);
-        if tags.len() != original_len {
-            sqlx::query("UPDATE library_prompts SET tags = ?, updated_at = ? WHERE id = ?")
-                .bind(serde_json::to_string(&tags).unwrap_or_else(|_| "[]".to_owned()))
-                .bind(timestamp_ms())
-                .bind(id)
-                .execute(&mut *transaction)
-                .await?;
-        }
-    }
-    sqlx::query("DELETE FROM prompt_tags WHERE name = ?")
-        .bind(deleted_tag)
-        .execute(&mut *transaction)
-        .await?;
     transaction.commit().await
 }
 
@@ -423,10 +435,10 @@ async fn replace_workspace_in_pool(
     sqlx::query("DELETE FROM prompt_versions")
         .execute(&mut *transaction)
         .await?;
-    sqlx::query("DELETE FROM library_prompts")
+    sqlx::query("DELETE FROM prompt_version_sequences")
         .execute(&mut *transaction)
         .await?;
-    sqlx::query("DELETE FROM prompt_tags")
+    sqlx::query("DELETE FROM library_prompts")
         .execute(&mut *transaction)
         .await?;
     sqlx::query("DELETE FROM prompt_folders")
@@ -468,7 +480,7 @@ pub async fn save_library_prompt_atomic(
 pub async fn create_version_atomic(
     db_instances: State<'_, DbInstances>,
     version: VersionWrite,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let pool = sqlite_pool(&db_instances).await?;
     create_version_in_pool(&pool, &version)
         .await
@@ -501,36 +513,13 @@ pub async fn delete_version_atomic(
 #[tauri::command]
 pub async fn restore_version_atomic(
     db_instances: State<'_, DbInstances>,
-    safety_snapshot: VersionWrite,
+    safety_snapshot: Option<VersionWrite>,
     restored_prompt: PromptWrite,
 ) -> Result<(), String> {
     let pool = sqlite_pool(&db_instances).await?;
-    restore_version_in_pool(&pool, &safety_snapshot, &restored_prompt)
+    restore_version_in_pool(&pool, safety_snapshot.as_ref(), &restored_prompt)
         .await
         .map_err(|error| persistence_error("restore version", error))
-}
-
-#[tauri::command]
-pub async fn rename_tag_atomic(
-    db_instances: State<'_, DbInstances>,
-    current_name: String,
-    next_name: String,
-) -> Result<(), String> {
-    let pool = sqlite_pool(&db_instances).await?;
-    rename_tag_in_pool(&pool, &current_name, &next_name)
-        .await
-        .map_err(|error| persistence_error("rename tag", error))
-}
-
-#[tauri::command]
-pub async fn delete_tag_atomic(
-    db_instances: State<'_, DbInstances>,
-    tag: String,
-) -> Result<(), String> {
-    let pool = sqlite_pool(&db_instances).await?;
-    delete_tag_in_pool(&pool, &tag)
-        .await
-        .map_err(|error| persistence_error("delete tag", error))
 }
 
 #[tauri::command]
@@ -558,6 +547,7 @@ pub async fn replace_workspace_atomic(
 #[cfg(test)]
 mod tests {
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+    use sqlx::Row;
 
     use super::*;
 
@@ -573,6 +563,8 @@ mod tests {
             include_str!("../migrations/0003_prompt_tags.sql"),
             include_str!("../migrations/0004_reusable_folders.sql"),
             include_str!("../migrations/0005_unify_prompt_library.sql"),
+            include_str!("../migrations/0006_remove_tags.sql"),
+            include_str!("../migrations/0007_version_sequences.sql"),
         ] {
             sqlx::raw_sql(sql)
                 .execute(&pool)
@@ -583,7 +575,34 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prompt_and_new_tags_commit_together() {
+    async fn v3_schema_has_no_tag_structures_after_cleanup_migration() {
+        let pool = test_pool().await;
+        let tag_tables = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('prompt_tags', 'prompt_tag_links')",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("inspect removed tag tables");
+        let reusable_columns = sqlx::query("PRAGMA table_info(reusable_contents)")
+            .fetch_all(&pool)
+            .await
+            .expect("inspect reusable contents schema");
+        let library_columns = sqlx::query("PRAGMA table_info(library_prompts)")
+            .fetch_all(&pool)
+            .await
+            .expect("inspect library prompt schema");
+
+        assert_eq!(tag_tables, 0);
+        assert!(!reusable_columns
+            .iter()
+            .any(|row| row.get::<String, _>(1) == "tag"));
+        assert!(!library_columns
+            .iter()
+            .any(|row| row.get::<String, _>(1) == "tags"));
+    }
+
+    #[tokio::test]
+    async fn prompt_commit_is_atomic_without_tag_state() {
         let pool = test_pool().await;
         sqlx::query(
             "INSERT INTO prompt_folders (id, name, created_at, updated_at) VALUES ('f', 'F', 1, 1)",
@@ -596,44 +615,31 @@ mod tests {
             folder_id: "f".to_owned(),
             title: "T".to_owned(),
             content: "C".to_owned(),
-            tags: vec!["A".to_owned(), "B".to_owned()],
             created_at: 1,
             updated_at: 2,
         };
         save_library_prompt_in_pool(&pool, &prompt)
             .await
             .expect("save prompt");
-        let tags = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM prompt_tags")
-            .fetch_one(&pool)
-            .await
-            .expect("count tags");
         let prompts = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM library_prompts")
             .fetch_one(&pool)
             .await
             .expect("count prompts");
-        assert_eq!((tags, prompts), (2, 1));
+        assert_eq!(prompts, 1);
     }
 
     #[tokio::test]
-    async fn prompt_failure_rolls_back_new_tags() {
+    async fn prompt_failure_rolls_back_without_tag_state() {
         let pool = test_pool().await;
         let prompt = LibraryPromptWrite {
             id: "broken".to_owned(),
             folder_id: "missing-folder".to_owned(),
             title: "不会保存".to_owned(),
             content: "正文".to_owned(),
-            tags: vec!["不应残留".to_owned()],
             created_at: 1,
             updated_at: 2,
         };
         assert!(save_library_prompt_in_pool(&pool, &prompt).await.is_err());
-        let tag_count = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*) FROM prompt_tags WHERE name = '不应残留'",
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("count rolled back tags");
-        assert_eq!(tag_count, 0);
     }
 
     #[tokio::test]
@@ -657,6 +663,8 @@ mod tests {
             include_str!("../migrations/0003_prompt_tags.sql"),
             include_str!("../migrations/0004_reusable_folders.sql"),
             include_str!("../migrations/0005_unify_prompt_library.sql"),
+            include_str!("../migrations/0006_remove_tags.sql"),
+            include_str!("../migrations/0007_version_sequences.sql"),
         ] {
             sqlx::raw_sql(sql)
                 .execute(&first_pool)
@@ -720,6 +728,8 @@ mod tests {
             include_str!("../migrations/0003_prompt_tags.sql"),
             include_str!("../migrations/0004_reusable_folders.sql"),
             include_str!("../migrations/0005_unify_prompt_library.sql"),
+            include_str!("../migrations/0006_remove_tags.sql"),
+            include_str!("../migrations/0007_version_sequences.sql"),
         ] {
             sqlx::raw_sql(sql)
                 .execute(&first_pool)
@@ -735,12 +745,10 @@ mod tests {
             },
             library_prompts: vec![],
             folders: vec![],
-            tags: vec![],
             versions: vec![],
             settings: SettingsWrite {
                 collapse_after_copy: false,
                 retain_draft_on_close: false,
-                default_entry: "library".to_owned(),
                 shortcut: "CommandOrControl+Shift+Space".to_owned(),
             },
         };
@@ -760,7 +768,7 @@ mod tests {
             .expect("reopen database with a new pool");
         let persisted = sqlx::query_as::<_, (String, String)>(
             "SELECT key, value FROM settings WHERE key IN \
-             ('collapseAfterCopy', 'retainDraftOnClose', 'defaultEntry') ORDER BY key",
+             ('collapseAfterCopy', 'retainDraftOnClose') ORDER BY key",
         )
         .fetch_all(&reopened_pool)
         .await
@@ -769,10 +777,16 @@ mod tests {
             persisted,
             vec![
                 ("collapseAfterCopy".to_owned(), "false".to_owned()),
-                ("defaultEntry".to_owned(), "library".to_owned()),
                 ("retainDraftOnClose".to_owned(), "false".to_owned()),
             ]
         );
+        let legacy_default_count = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM settings WHERE key = 'defaultEntry'",
+        )
+        .fetch_one(&reopened_pool)
+        .await
+        .expect("inspect removed default entry setting");
+        assert_eq!(legacy_default_count, 0);
 
         reopened_pool.close().await;
         let _ = std::fs::remove_file(&path);
@@ -799,7 +813,7 @@ mod tests {
             content: "旧版正文".to_owned(),
             updated_at: 3,
         };
-        restore_version_in_pool(&pool, &safety, &restored)
+        restore_version_in_pool(&pool, Some(&safety), &restored)
             .await
             .expect("restore version");
         let saved_title =
@@ -856,6 +870,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn manual_version_sequence_is_atomic_and_never_reuses_deleted_suffixes() {
+        let pool = test_pool().await;
+        sqlx::query("INSERT INTO prompts (id, title, content, status, created_at, updated_at) VALUES ('draft-sequence', '竞品调研', '正文', 'draft', 1, 1)")
+            .execute(&pool)
+            .await
+            .expect("seed sequence draft");
+        let make_version = |id: &str, label: &str, title: &str| VersionWrite {
+            id: id.to_owned(),
+            prompt_id: "draft-sequence".to_owned(),
+            label: label.to_owned(),
+            title: title.to_owned(),
+            content: "正文".to_owned(),
+            created_at: 2,
+        };
+
+        let first = create_version_in_pool(
+            &pool,
+            &make_version("v1", "08/02 00:00 竞品调研", "竞品调研"),
+        )
+        .await
+        .expect("create first version");
+        let second = create_version_in_pool(
+            &pool,
+            &make_version("v2", "08/02 00:01 竞品调研", "竞品调研"),
+        )
+        .await
+        .expect("create second version");
+        assert_eq!(first, "08/02 00:00 竞品调研");
+        assert_eq!(second, "08/02 00:01 竞品调研1");
+
+        delete_version_in_pool(&pool, "v2")
+            .await
+            .expect("delete second version");
+        let third = create_version_in_pool(
+            &pool,
+            &make_version("v3", "08/02 00:02 竞品调研", "竞品调研"),
+        )
+        .await
+        .expect("create third version");
+        assert_eq!(third, "08/02 00:02 竞品调研2");
+
+        let other_title = create_version_in_pool(
+            &pool,
+            &make_version("v4", "08/02 00:03 另一标题", "另一标题"),
+        )
+        .await
+        .expect("create other-title version");
+        assert_eq!(other_title, "08/02 00:03 另一标题");
+    }
+
+    #[tokio::test]
     async fn failed_version_restore_rolls_back_safety_snapshot() {
         let pool = test_pool().await;
         sqlx::query("INSERT INTO prompts (id, title, content, status, created_at, updated_at) VALUES ('draft', '当前', '当前正文', 'draft', 1, 1)")
@@ -874,7 +939,7 @@ mod tests {
             content: "旧版正文".to_owned(),
             updated_at: 3,
         };
-        assert!(restore_version_in_pool(&pool, &safety, &missing)
+        assert!(restore_version_in_pool(&pool, Some(&safety), &missing)
             .await
             .is_err());
         let snapshot_count = sqlx::query_scalar::<_, i64>(

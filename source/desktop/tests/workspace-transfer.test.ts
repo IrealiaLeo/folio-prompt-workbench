@@ -12,4 +12,16 @@ describe("workspace transfer", () => {
     expect(() => parseWorkspaceExport('{"format":"other"}')).toThrow();
     expect(() => parseWorkspaceExport('{"format":"folio-workspace","schemaVersion":1}')).toThrow();
   });
+
+  it("rejects removed tag and legacy reusable-content fields", () => {
+    const workspace = createSeedWorkspace();
+    const payload = JSON.parse(serializeWorkspace(workspace)) as Record<string, unknown>;
+    const exportedWorkspace = payload.workspace as Record<string, unknown>;
+    exportedWorkspace.tags = ["旧标签"];
+    expect(() => parseWorkspaceExport(JSON.stringify(payload))).toThrow("不接受标签");
+
+    delete exportedWorkspace.tags;
+    exportedWorkspace.reusableBlocks = [];
+    expect(() => parseWorkspaceExport(JSON.stringify(payload))).toThrow("旧复用内容");
+  });
 });

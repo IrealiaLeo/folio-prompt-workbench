@@ -34,7 +34,11 @@ pub fn show_quick_internal(app: &AppHandle) -> Result<(), String> {
     // concurrent confirm, so an obsolete confirm cannot hide a reopened window.
     let mut collapse = state.collapse.lock();
     collapse.reopen();
-    let pinned = state.composer.lock().pinned;
+    let pinned = {
+        let mut composer_state = state.composer.lock();
+        composer_state.expanded = false;
+        composer_state.pinned
+    };
     let composer = window(app, "composer")?;
     let orb = window(app, "orb")?;
 

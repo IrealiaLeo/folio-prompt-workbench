@@ -6,12 +6,13 @@
 
 - Markdown Prompt 连续编辑与大纲定位
 - 悬浮球、快速编辑窗和全屏工作区
-- 统一 Prompt 库、搜索和多标签筛选
+- 统一 Prompt 库、标题/正文搜索和原位插入
 - 单层文件夹管理与 Prompt 拖拽归属
 - Prompt 新建、编辑、插入、复制和删除
 - 草稿自动保存、清空确认和一次撤销
 - 手动历史快照、查看、恢复和删除
 - 本机 SQLite 持久化与 schema 迁移
+- V3 追加 `0006_remove_tags.sql` 与 `0007_version_sequences.sql`，不再维护标签模型
 - 全局快捷键、托盘、置顶和复制后收起
 
 当前是内部 Alpha。自动化通过不代表 Windows/macOS 的窗口、DPI、多屏、焦点、签名和安装行为已经全部验收。

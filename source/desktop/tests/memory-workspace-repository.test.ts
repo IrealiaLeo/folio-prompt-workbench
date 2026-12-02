@@ -21,7 +21,7 @@ describe("MemoryWorkspaceRepository contract", () => {
     expect(reloaded.prompt).toEqual(updated);
   });
 
-  it("adds a library Prompt with tags and complete document versions", async () => {
+  it("adds a library Prompt and complete document versions", async () => {
     const repository = new MemoryWorkspaceRepository();
     await repository.initialize();
     const workspace = await repository.loadWorkspace();
@@ -30,7 +30,6 @@ describe("MemoryWorkspaceRepository contract", () => {
       title: "测试规范",
       content: "保持数据完整。",
       folderId: workspace.folders[0]!.id,
-      tags: ["规范"],
       createdAt: "2026-07-24T00:00:00.000Z",
       updatedAt: "2026-07-24T00:00:00.000Z",
     };
@@ -51,22 +50,6 @@ describe("MemoryWorkspaceRepository contract", () => {
     expect(reloaded.versions[0]).toEqual(version);
   });
 
-  it("renames and deletes tags across every library Prompt", async () => {
-    const repository = new MemoryWorkspaceRepository();
-    const before = await repository.loadWorkspace();
-    const existingTag = before.libraryPrompts[0]!.tags[0]!;
-
-    await repository.renameTag(existingTag, "新标签");
-    let reloaded = await repository.loadWorkspace();
-    expect(reloaded.tags).toContain("新标签");
-    expect(reloaded.libraryPrompts.some((prompt) => prompt.tags.includes(existingTag))).toBe(false);
-
-    await repository.deleteTag("新标签");
-    reloaded = await repository.loadWorkspace();
-    expect(reloaded.tags).not.toContain("新标签");
-    expect(reloaded.libraryPrompts.some((prompt) => prompt.tags.includes("新标签"))).toBe(false);
-  });
-
   it("retains every manually created version until the user deletes it", async () => {
     const repository = new MemoryWorkspaceRepository();
     const workspace = await repository.loadWorkspace();
@@ -84,6 +67,26 @@ describe("MemoryWorkspaceRepository contract", () => {
 
     const reloaded = await repository.loadWorkspace();
     expect(reloaded.versions).toHaveLength(initialCount + 25);
+  });
+
+  it("keeps generated history suffixes monotonic after deleting a snapshot", async () => {
+    const repository = new MemoryWorkspaceRepository();
+    const input = (id: string, label: string): PromptVersion => ({
+      id,
+      promptId: "primary-prompt",
+      label,
+      title: "V3 顺序验证",
+      content: id,
+      createdAt: "2026-08-03T14:00:00.000Z",
+    });
+    const first = await repository.createVersion(input("v3-1", "08/03 14:00 V3 顺序验证"));
+    const second = await repository.createVersion(input("v3-2", "08/03 14:01 V3 顺序验证"));
+    await repository.deleteVersion(second.id);
+    const third = await repository.createVersion(input("v3-3", "08/03 14:02 V3 顺序验证"));
+
+    expect(first.label).toMatch(/V3 顺序验证$/);
+    expect(second.label).toMatch(/V3 顺序验证1$/);
+    expect(third.label).toMatch(/V3 顺序验证2$/);
   });
 
   it("renames and deletes only the selected manual version", async () => {
@@ -125,5 +128,16 @@ describe("MemoryWorkspaceRepository contract", () => {
     const reloaded = await repository.loadWorkspace();
     expect(reloaded.prompt).toEqual(restored);
     expect(reloaded.versions[0]).toEqual(safety);
+  });
+
+  it("restores a draft without creating an automatic snapshot when requested", async () => {
+    const repository = new MemoryWorkspaceRepository();
+    const workspace = await repository.loadWorkspace();
+    const restored = { ...workspace.prompt, title: "不保存当前", content: "直接恢复", updatedAt: "2026-08-03T01:00:01.000Z" };
+
+    await repository.restoreVersion(null, restored);
+    const reloaded = await repository.loadWorkspace();
+    expect(reloaded.prompt).toEqual(restored);
+    expect(reloaded.versions).toHaveLength(workspace.versions.length);
   });
 });

@@ -43,7 +43,7 @@ export class LibraryDragCoordinator {
   private pointerSession: PointerSession | null = null;
   private activeFolderId: string | null = null;
   private suppressClickPromptId: string | null = null;
-  private suppressClickTimer: number | undefined;
+  private suppressClickTimer: number | ReturnType<typeof globalThis.setTimeout> | undefined;
   private pending: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: DragCoordinatorOptions) {}
@@ -160,8 +160,8 @@ export class LibraryDragCoordinator {
 
   private armClickSuppression(promptId: string): void {
     this.suppressClickPromptId = promptId;
-    globalThis.clearTimeout(this.suppressClickTimer);
-    this.suppressClickTimer = globalThis.setTimeout(() => this.clearClickSuppression(), 0);
+    window.clearTimeout(this.suppressClickTimer);
+    this.suppressClickTimer = window.setTimeout(() => this.clearClickSuppression(), 0);
   }
 
   private detachPointerListeners(): void {
@@ -185,7 +185,7 @@ export class LibraryDragCoordinator {
   }
 
   private clearClickSuppression(): void {
-    globalThis.clearTimeout(this.suppressClickTimer);
+    window.clearTimeout(this.suppressClickTimer);
     this.suppressClickTimer = undefined;
     this.suppressClickPromptId = null;
   }
